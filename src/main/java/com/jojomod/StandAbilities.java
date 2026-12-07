@@ -62,6 +62,7 @@ public final class StandAbilities {
         if (!Cooldowns.ready(p, key, Stands.cd(p, ticks))) return false;
         Combat.shout(p, key);
         Stands.addXp(p, 2);
+        StandManager.playForAbility(p, key);
         return true;
     }
 

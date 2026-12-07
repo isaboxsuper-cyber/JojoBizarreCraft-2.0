@@ -1,5 +1,6 @@
 package com.jojomod;
 
+import com.jojomod.entity.StandEntity;
 import com.jojomod.entity.ZeppeliEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
@@ -16,4 +17,14 @@ public class ModEntities {
                     .sized(0.6F, 1.8F)
                     .clientTrackingRange(10)
                     .build("zeppeli"));
+
+    /** O corpo visivel do Stand (segue o dono, nao e salvo no mundo). */
+    public static final DeferredHolder<EntityType<?>, EntityType<StandEntity>> STAND = ENTITIES.register("stand",
+            () -> EntityType.Builder.<StandEntity>of(StandEntity::new, MobCategory.MISC)
+                    .sized(0.5F, 1.8F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .noSave()
+                    .fireImmune()
+                    .build("stand"));
 }

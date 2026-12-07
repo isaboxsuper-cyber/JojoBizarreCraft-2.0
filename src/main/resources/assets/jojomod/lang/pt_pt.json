@@ -1,5 +1,5 @@
 {
-  "itemGroup.jojomod": "JoJo's Bizarre Adventure",
+  "itemGroup.jojomod": "JoJocraft Adventures",
   "item.jojomod.stand_arrow": "Flecha de Stand",
   "item.jojomod.stand_arrow.tooltip": "Botão direito: a flecha te perfura. Só os dignos despertam um Stand.",
   "item.jojomod.stone_mask": "Máscara de Pedra",
@@ -228,7 +228,7 @@
   "msg.jojomod.sunscreen_not_vampire": "§7Você não precisa disso. Ainda.",
   "msg.jojomod.sunscreen_used": "§eProtetor aplicado: imune ao sol por 2 minutos.",
   "msg.jojomod.time_busy": "§cO tempo já está parado!",
-  "msg.jojomod.time_stopped": "§8§oO tempo parou...",
+  "msg.jojomod.time_stopped": "§8§oO tempo parou... você não consegue se mexer.",
   "msg.jojomod.too_weak": "§cVocê está fraco demais para sobreviver à flecha!",
   "msg.jojomod.unlocked": "§aDesbloqueado: §f%s",
   "msg.jojomod.vampire_no_food": "§4Vampiros só se alimentam de sangue.",
@@ -291,5 +291,6 @@
   "advancement.jojomod.bites_the_dust.title": "Bites the Dust",
   "advancement.jojomod.bites_the_dust.desc": "Rebobine o tempo com a Killer Queen.",
   "advancement.jojomod.red_stone.title": "A Pedra Vermelha de Aja",
-  "advancement.jojomod.red_stone.desc": "Funda a Pedra Vermelha à Máscara de Pedra."
+  "advancement.jojomod.red_stone.desc": "Funda a Pedra Vermelha à Máscara de Pedra.",
+  "entity.jojomod.stand": "Stand"
 }

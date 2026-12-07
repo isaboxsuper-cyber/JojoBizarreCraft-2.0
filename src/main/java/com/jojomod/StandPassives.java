@@ -80,6 +80,7 @@ public final class StandPassives {
                     e.setCanceled(true);
                     lvl.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1.2, victim.getZ(), 15, 0.4, 0.4, 0.4, 0.2);
                     Combat.msg(victim, "caught");
+                    StandManager.play(victim, com.jojomod.entity.StandEntity.ACT_BLOCK, 10);
                     return;
                 }
                 // p2: reflexos hipersonicos (esquiva de ataques corpo a corpo)
@@ -87,6 +88,7 @@ public final class StandPassives {
                         && lvl.random.nextDouble() < Stands.passiveChance(victim, 0.15)) {
                     e.setCanceled(true);
                     Combat.msg(victim, "dodged");
+                    StandManager.play(victim, com.jojomod.entity.StandEntity.ACT_BLOCK, 10);
                 }
             }
             case "killer_queen" -> {

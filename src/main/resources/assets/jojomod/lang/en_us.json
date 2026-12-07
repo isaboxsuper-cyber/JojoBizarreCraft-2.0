@@ -1,5 +1,5 @@
 {
-  "itemGroup.jojomod": "JoJo's Bizarre Adventure",
+  "itemGroup.jojomod": "JoJocraft Adventures",
   "item.jojomod.stand_arrow": "Stand Arrow",
   "item.jojomod.stand_arrow.tooltip": "Right click: the arrow pierces you. Only the worthy awaken a Stand.",
   "item.jojomod.stone_mask": "Stone Mask",
@@ -228,7 +228,7 @@
   "msg.jojomod.sunscreen_not_vampire": "§7You don't need that. Yet.",
   "msg.jojomod.sunscreen_used": "§eSunscreen applied: sun immunity for 2 minutes.",
   "msg.jojomod.time_busy": "§cTime is already stopped!",
-  "msg.jojomod.time_stopped": "§8§oTime has stopped...",
+  "msg.jojomod.time_stopped": "§8§oTime has stopped... you cannot move.",
   "msg.jojomod.too_weak": "§cYou are too weak to survive the arrow!",
   "msg.jojomod.unlocked": "§aUnlocked: §f%s",
   "msg.jojomod.vampire_no_food": "§4Vampires only feed on blood.",
@@ -291,5 +291,6 @@
   "advancement.jojomod.bites_the_dust.title": "Bites the Dust",
   "advancement.jojomod.bites_the_dust.desc": "Rewind time with Killer Queen.",
   "advancement.jojomod.red_stone.title": "The Red Stone of Aja",
-  "advancement.jojomod.red_stone.desc": "Fuse the Red Stone with the Stone Mask."
+  "advancement.jojomod.red_stone.desc": "Fuse the Red Stone with the Stone Mask.",
+  "entity.jojomod.stand": "Stand"
 }

@@ -5,18 +5,10 @@ import com.jojomod.JojoMod;
 import com.jojomod.network.ActionPayload;
 import com.jojomod.network.ClientState;
 import com.jojomod.network.SyncPayload;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -29,7 +21,6 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.joml.Matrix4f;
 
 @EventBusSubscriber(modid = JojoMod.MOD_ID, value = Dist.CLIENT)
 public class ClientGameBus {
@@ -75,29 +66,6 @@ public class ClientGameBus {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientState.reset();
-    }
-
-    // ---------- tempo parado: inverte as cores do mundo ----------
-    @SubscribeEvent
-    public static void onGuiPre(RenderGuiEvent.Pre event) {
-        if (!ClientState.timeStopped) return;
-        GuiGraphics g = event.getGuiGraphics();
-        int w = g.guiWidth();
-        int h = g.guiHeight();
-        g.flush();
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, GlStateManager.DestFactor.ZERO);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        Matrix4f m = g.pose().last().pose();
-        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        b.addVertex(m, 0, 0, 0).setColor(255, 255, 255, 255);
-        b.addVertex(m, 0, h, 0).setColor(255, 255, 255, 255);
-        b.addVertex(m, w, h, 0).setColor(255, 255, 255, 255);
-        b.addVertex(m, w, 0, 0).setColor(255, 255, 255, 255);
-        BufferUploader.drawWithShader(b.buildOrThrow());
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableDepthTest();
     }
 
     // ---------- barra de sangue no lugar da fome ----------

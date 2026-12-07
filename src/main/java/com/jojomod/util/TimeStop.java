@@ -1,6 +1,9 @@
 package com.jojomod.util;
 
 import com.jojomod.network.TimeStopPayload;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
@@ -8,13 +11,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Za Warudo: usa o mesmo mecanismo do comando /tick freeze. */
+/** Za Warudo: congela o mundo com o mesmo mecanismo do /tick freeze e trava totalmente os outros jogadores. */
 public final class TimeStop {
+    private record Frozen(double x, double y, double z, float yRot, float xRot) {}
+
     private static UUID owner = null;
+    private static final Map<UUID, Frozen> FROZEN = new HashMap<>();
+    private static final UUID NONE = new UUID(0L, 0L);
 
     private TimeStop() {}
 
@@ -22,20 +30,21 @@ public final class TimeStop {
         return owner != null;
     }
 
+    public static boolean isFrozen(Player p) {
+        return FROZEN.containsKey(p.getUUID());
+    }
+
     public static void start(ServerPlayer p, int ticks) {
         MinecraftServer server = p.server;
         owner = p.getUUID();
         server.tickRateManager().setFrozen(true);
-        PacketDistributor.sendToAllPlayers(new TimeStopPayload(true));
 
-        // Outros jogadores tambem ficam travados (o /tick freeze nao congela jogadores)
+        PacketDistributor.sendToPlayer(p, new TimeStopPayload(true, owner, false));
         for (ServerPlayer o : server.getPlayerList().getPlayers()) {
-            if (o != p) {
-                o.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 9, false, false));
-                o.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, ticks, 4, false, false));
-                o.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, ticks, 4, false, false));
-                Combat.chat(o, "time_stopped");
-            }
+            if (o == p) continue;
+            FROZEN.put(o.getUUID(), new Frozen(o.getX(), o.getY(), o.getZ(), o.getYRot(), o.getXRot()));
+            Combat.chat(o, "time_stopped");
+            PacketDistributor.sendToPlayer(o, new TimeStopPayload(true, owner, true));
         }
 
         ServerLevel lvl = (ServerLevel) p.level();
@@ -45,10 +54,33 @@ public final class TimeStop {
         Scheduler.later(ticks, () -> end(server));
     }
 
+    /** Todo tick do servidor: mantem os jogadores congelados no lugar e com a camera travada. */
+    public static void tick(MinecraftServer server) {
+        if (FROZEN.isEmpty()) return;
+        Iterator<Map.Entry<UUID, Frozen>> it = FROZEN.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Frozen> en = it.next();
+            ServerPlayer o = server.getPlayerList().getPlayer(en.getKey());
+            if (o == null) {
+                it.remove();
+                continue;
+            }
+            Frozen f = en.getValue();
+            boolean moved = o.distanceToSqr(f.x(), f.y(), f.z()) > 0.0004;
+            boolean turned = Math.abs(Mth.wrapDegrees(o.getYRot() - f.yRot())) > 0.5F
+                    || Math.abs(o.getXRot() - f.xRot()) > 0.5F;
+            o.setDeltaMovement(Vec3.ZERO);
+            if (moved || turned) {
+                o.connection.teleport(f.x(), f.y(), f.z(), f.yRot(), f.xRot());
+            }
+        }
+    }
+
     public static void end(MinecraftServer server) {
         if (owner == null) return;
         owner = null;
+        FROZEN.clear();
         server.tickRateManager().setFrozen(false);
-        PacketDistributor.sendToAllPlayers(new TimeStopPayload(false));
+        PacketDistributor.sendToAllPlayers(new TimeStopPayload(false, NONE, false));
     }
 }

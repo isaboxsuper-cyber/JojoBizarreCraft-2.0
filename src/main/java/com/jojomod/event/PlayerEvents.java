@@ -7,6 +7,7 @@ import com.jojomod.ModAttachments;
 import com.jojomod.ModItems;
 import com.jojomod.Quests;
 import com.jojomod.StandAbilities;
+import com.jojomod.StandManager;
 import com.jojomod.StandPassives;
 import com.jojomod.Stands;
 import com.jojomod.data.JojoData;
@@ -55,7 +56,7 @@ public class PlayerEvents {
         if (d.standActive && !out) d.standActive = false;
         if (out) {
             if (t % 20 == 0) StandPassives.tick(p, d);
-            if (t % 4 == 0) {
+            if (t % 4 == 0 && !StandManager.HAS_MODEL.contains(d.stand)) {
                 Vec3 back = p.getLookAngle().multiply(1, 0, 1).normalize().scale(-0.9);
                 ParticleOptions part = switch (d.stand) {
                     case "magicians_red" -> ParticleTypes.FLAME;
@@ -67,6 +68,8 @@ public class PlayerEvents {
                 lvl.sendParticles(part, p.getX() + back.x, p.getY() + 1.2, p.getZ() + back.z, 3, 0.25, 0.5, 0.25, 0.01);
             }
         }
+
+        StandManager.tick(p, d);
 
         // ---- Hamon (somente na forma humana) ----
         if (d.hamon && !d.vampire) {
@@ -220,7 +223,10 @@ public class PlayerEvents {
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer sp) Sync.forget(sp);
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            Sync.forget(sp);
+            StandManager.remove(sp);
+        }
     }
 
     @SubscribeEvent

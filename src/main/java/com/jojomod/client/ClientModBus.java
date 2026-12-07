@@ -38,5 +38,6 @@ public class ClientModBus {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.ZEPPELI.get(), ZeppeliRenderer::new);
+        event.registerEntityRenderer(ModEntities.STAND.get(), StandRenderer::new);
     }
 }

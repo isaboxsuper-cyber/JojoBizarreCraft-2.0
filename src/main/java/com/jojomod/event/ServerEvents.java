@@ -2,6 +2,7 @@ package com.jojomod.event;
 
 import com.jojomod.JojoMod;
 import com.jojomod.StandAbilities;
+import com.jojomod.StandManager;
 import com.jojomod.network.Sync;
 import com.jojomod.util.Cooldowns;
 import com.jojomod.util.Scheduler;
@@ -16,6 +17,7 @@ public class ServerEvents {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         Scheduler.tick();
+        TimeStop.tick(event.getServer());
     }
 
     @SubscribeEvent
@@ -24,6 +26,7 @@ public class ServerEvents {
         Scheduler.clear();
         Cooldowns.clear();
         StandAbilities.clearState();
+        StandManager.clear();
         Sync.clear();
     }
 }
