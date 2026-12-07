@@ -136,6 +136,8 @@ public class TimeStopFx {
                         ResourceLocation.fromNamespaceAndPath(JojoMod.MOD_ID, "shaders/post/timestop_gray.json"));
                 chainW = mc.getWindow().getWidth();
                 chainH = mc.getWindow().getHeight();
+                // obrigatorio: define a matriz do shader (sem isso o PostPass dispara NullPointerException)
+                chain.resize(chainW, chainH);
             }
             int w = mc.getWindow().getWidth();
             int h = mc.getWindow().getHeight();
@@ -161,12 +163,20 @@ public class TimeStopFx {
         PostChain pc = chain(mc);
         if (pc == null) return;
 
-        RenderSystem.disableBlend();
-        RenderSystem.disableDepthTest();
-        RenderSystem.resetTextureMatrix();
-        pc.process(0.0F);
-        mc.getMainRenderTarget().bindWrite(true);
-        RenderSystem.enableDepthTest();
+        try {
+            RenderSystem.disableBlend();
+            RenderSystem.disableDepthTest();
+            RenderSystem.resetTextureMatrix();
+            pc.process(0.0F);
+        } catch (Exception ex) {
+            // nunca derruba o jogo por causa do efeito visual
+            chainFailed = true;
+            ex.printStackTrace();
+        } finally {
+            mc.getMainRenderTarget().bindWrite(true);
+            RenderSystem.enableDepthTest();
+        }
+        if (chainFailed) return;
 
         // devolve as cores ao dono do tempo e ao Stand dele
         Camera cam = event.getCamera();
