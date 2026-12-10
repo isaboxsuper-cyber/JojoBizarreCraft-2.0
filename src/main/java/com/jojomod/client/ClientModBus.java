@@ -17,20 +17,19 @@ public class ClientModBus {
 
     public static final KeyMapping TOGGLE_STAND = new KeyMapping("key.jojomod.toggle_stand",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY);
-    public static final KeyMapping USE_ABILITY = new KeyMapping("key.jojomod.use_ability",
-            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
-    public static final KeyMapping WHEEL = new KeyMapping("key.jojomod.wheel",
+    /** ALT: entra/sai do modo de combate (hotbar de habilidades nas teclas 1-9). */
+    public static final KeyMapping COMBAT = new KeyMapping("key.jojomod.combat",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY);
     public static final KeyMapping VAMPIRE = new KeyMapping("key.jojomod.vampire",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY);
+    /** J: status; em modo de combate abre a tela para arrastar habilidades para a hotbar. */
     public static final KeyMapping STATUS = new KeyMapping("key.jojomod.status",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY);
 
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(TOGGLE_STAND);
-        event.register(USE_ABILITY);
-        event.register(WHEEL);
+        event.register(COMBAT);
         event.register(VAMPIRE);
         event.register(STATUS);
     }

@@ -53,6 +53,8 @@ public class ModCommands {
         d.standActive = false;
         d.standUnlocks = 0;
         d.stats = new ArrayList<>(List.of(0, 0, 0, 0, 0, 0));
+        com.jojomod.Hotbar.removeStand(d);
+        com.jojomod.Hotbar.add(d, id + ".c1");
         src.sendSuccess(() -> Component.literal("Stand: " + id), true);
         return 1;
     }
@@ -64,6 +66,7 @@ public class ModCommands {
         d.hamonStage = Quests.QUESTS.length;
         d.hamonProgress = -1;
         d.hamonEnergy = 100;
+        for (String h : com.jojomod.AbilityList.HAMON) com.jojomod.Hotbar.add(d, "hamon." + h);
         src.sendSuccess(() -> Component.literal("Hamon: all abilities unlocked"), true);
         return 1;
     }
@@ -72,6 +75,7 @@ public class ModCommands {
         JojoData d = src.getPlayerOrException().getData(ModAttachments.JOJO);
         d.vampire = true;
         d.blood = 20;
+        for (String v : com.jojomod.AbilityList.VAMPIRE) com.jojomod.Hotbar.add(d, "vampire." + v);
         src.sendSuccess(() -> Component.literal("Vampire: on"), true);
         return 1;
     }

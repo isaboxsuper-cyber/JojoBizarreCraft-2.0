@@ -6,13 +6,14 @@ import com.jojomod.util.Awards;
 import com.jojomod.util.Combat;
 import java.util.List;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
 
-/** Recebe as acoes do cliente (teclas / roda / arvore). */
+/** Recebe as acoes do cliente (0 stand, 1 usar habilidade, 2 vampiro, 3 arvore, 4 hotbar, 5 modo de combate). */
 public final class AbilityHandler {
     private AbilityHandler() {}
 
@@ -22,6 +23,8 @@ public final class AbilityHandler {
             case 1 -> useAbility(p, arg);
             case 2 -> toggleVampire(p);
             case 3 -> Stands.buy(p, arg);
+            case 4 -> setHotbar(p, arg);
+            case 5 -> toggleCombat(p);
             default -> { }
         }
     }
@@ -33,10 +36,43 @@ public final class AbilityHandler {
             return;
         }
         d.standActive = !d.standActive;
-        ServerLevel lvl = (ServerLevel) p.level();
-        lvl.playSound(null, p.blockPosition(), d.standActive ? SoundEvents.BEACON_ACTIVATE : SoundEvents.BEACON_DEACTIVATE,
-                SoundSource.PLAYERS, 0.8F, 1.5F);
-        Combat.msg(p, d.standActive ? "stand_on" : "stand_off", net.minecraft.network.chat.Component.translatable("stand.jojomod." + d.stand));
+        if (d.standActive) {
+            StandSounds.summon(p, d.stand);
+        } else {
+            ((ServerLevel) p.level()).playSound(null, p.blockPosition(), SoundEvents.BEACON_DEACTIVATE,
+                    SoundSource.PLAYERS, 0.6F, 1.5F);
+            if (!(d.vampire || d.hamon)) d.combat = false;
+        }
+        Combat.msg(p, d.standActive ? "stand_on" : "stand_off", Component.translatable("stand.jojomod." + d.stand));
+    }
+
+    private static void toggleCombat(ServerPlayer p) {
+        JojoData d = p.getData(ModAttachments.JOJO);
+        boolean any = d.standActive || d.vampire || d.hamon;
+        if (!any) {
+            Combat.msg(p, "combat_none");
+            return;
+        }
+        d.combat = !d.combat;
+        Combat.msg(p, d.combat ? "combat_on" : "combat_off");
+    }
+
+    private static void setHotbar(ServerPlayer p, String arg) {
+        int bar = arg.indexOf('|');
+        if (bar < 0) return;
+        int slot;
+        try {
+            slot = Integer.parseInt(arg.substring(0, bar));
+        } catch (NumberFormatException e) {
+            return;
+        }
+        String id = arg.substring(bar + 1);
+        JojoData d = p.getData(ModAttachments.JOJO);
+        if (!id.isEmpty()) {
+            AbilityList.Entry e = AbilityList.find(AbilityList.all(Sync.snapshot(p)), id);
+            if (e == null || !e.unlocked()) return;
+        }
+        Hotbar.set(d, slot, id);
     }
 
     private static void toggleVampire(ServerPlayer p) {
@@ -53,6 +89,7 @@ public final class AbilityHandler {
         if (p.getHealth() > 5.0F) p.hurt(p.damageSources().generic(), 4.0F);
         d.vampire = true;
         d.blood = 20;
+        for (String v : AbilityList.VAMPIRE) Hotbar.add(d, "vampire." + v);
         ServerLevel lvl = (ServerLevel) p.level();
         lvl.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getY() + 1.0, p.getZ(), 40, 0.5, 0.8, 0.5, 0.05);
         lvl.sendParticles(ParticleTypes.DAMAGE_INDICATOR, p.getX(), p.getY() + 1.5, p.getZ(), 15, 0.3, 0.3, 0.3, 0.1);
@@ -62,9 +99,9 @@ public final class AbilityHandler {
     }
 
     private static void useAbility(ServerPlayer p, String id) {
-        List<AbilityList.Entry> list = AbilityList.forState(Sync.snapshot(p));
-        AbilityList.Entry entry = null;
-        for (AbilityList.Entry e : list) if (e.id().equals(id)) entry = e;
+        JojoData d = p.getData(ModAttachments.JOJO);
+        List<AbilityList.Entry> list = AbilityList.all(Sync.snapshot(p));
+        AbilityList.Entry entry = AbilityList.find(list, id);
         if (entry == null) {
             Combat.msg(p, "ability_unavailable");
             return;
@@ -78,6 +115,10 @@ public final class AbilityHandler {
         } else if (id.startsWith("vampire.")) {
             VampireAbilities.run(p, id.substring(8));
         } else {
+            if (!d.standActive) {
+                Combat.msg(p, "stand_not_summoned");
+                return;
+            }
             int dot = id.indexOf('.');
             StandAbilities.run(p, id.substring(0, dot), id.substring(dot + 1));
         }

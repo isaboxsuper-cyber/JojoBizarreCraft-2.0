@@ -1,6 +1,7 @@
 package com.jojomod;
 
 import com.jojomod.data.JojoData;
+import com.jojomod.entity.StandEntity;
 import com.jojomod.util.Awards;
 import com.jojomod.util.Combat;
 import com.jojomod.util.Cooldowns;
@@ -30,6 +31,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
@@ -39,10 +41,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** As 7 habilidades ativas (5 combate + 2 qualidade de vida) de cada Stand. */
+/** Habilidades ativas de cada Stand (cada Stand tem a sua propria lista). */
 public final class StandAbilities {
     private static final Map<UUID, Set<UUID>> BOMBS = new HashMap<>();
     private static final Map<UUID, Long> BTD_UNTIL = new HashMap<>();
@@ -63,6 +66,7 @@ public final class StandAbilities {
         Combat.shout(p, key);
         Stands.addXp(p, 2);
         StandManager.playForAbility(p, key);
+        StandSounds.onAbility(p, key);
         return true;
     }
 
@@ -89,15 +93,26 @@ public final class StandAbilities {
         if (victim != null && victim.isAlive()) hit(p, victim, extra);
     }
 
-    private static void timeStop(ServerPlayer p, String key, int ticks, int cd) {
+    /** Tempo parado: gasta "respiracao" (a barra cresce com o nivel do Stand). */
+    private static void timeStop(ServerPlayer p, String key, int baseTicks, int cd, int costPerSec) {
         if (TimeStop.active()) {
             Combat.msg(p, "time_busy");
             return;
         }
-        if (ready(p, key, cd)) {
-            TimeStop.start(p, ticks);
-            Awards.grant(p, "stone_ocean");
+        JojoData d = p.getData(ModAttachments.JOJO);
+        int ticks = baseTicks;
+        if (!p.isCreative()) {
+            ticks = (int) Math.min(baseTicks, d.breath * 20.0 / costPerSec);
+            if (ticks < 40) {
+                Combat.msg(p, "breath_low");
+                return;
+            }
         }
+        if (!ready(p, key, cd)) return;
+        if (!p.isCreative()) d.breath = Math.max(0, d.breath - (int) Math.ceil(ticks * costPerSec / 20.0));
+        StandManager.play(p, StandEntity.ACT_TIMESTOP, ticks);
+        TimeStop.start(p, ticks);
+        Awards.grant(p, "stone_ocean");
     }
 
     // ---------- despacho ----------
@@ -105,49 +120,22 @@ public final class StandAbilities {
         String key = stand + "." + slot;
         switch (key) {
             // ===== STAR PLATINUM =====
-            case "star_platinum.c1" -> { if (ready(p, key, 240)) Combat.barrage(p, 12, 4.0F, 4.5); }
-            case "star_platinum.c2" -> {
-                if (ready(p, key, 160)) {
-                    double r = Stands.range(p, 12);
-                    Combat.line(p, ParticleTypes.END_ROD, r);
-                    for (LivingEntity e : Combat.ray(p, r)) hit(p, e, 9.0F);
-                }
-            }
-            case "star_platinum.c3" -> {
-                if (ready(p, key, 300)) {
-                    ServerLevel lvl = (ServerLevel) p.level();
-                    for (LivingEntity e : Combat.around(p, Stands.range(p, 10))) {
-                        Vec3 pull = p.position().subtract(e.position()).normalize().scale(1.1);
-                        e.setDeltaMovement(pull.x, 0.3, pull.z);
-                        e.hurtMarked = true;
-                        effect(e, MobEffects.MOVEMENT_SLOWDOWN, 40, 1);
-                    }
-                    lvl.sendParticles(ParticleTypes.POOF, p.getX(), p.getY() + 1, p.getZ(), 40, 3, 1, 3, 0.1);
-                    sound(p, SoundEvents.ENDER_DRAGON_FLAP, 1.0F, 0.6F);
-                }
-            }
-            case "star_platinum.c4" -> timeStop(p, key, 100, 900);
-            case "star_platinum.c5" -> { if (ready(p, key, 1200)) Combat.barrage(p, 30, 6.0F, 5.0); }
+            case "star_platinum.c1" -> { if (ready(p, key, 320)) Combat.barrage(p, 30, 4.0F, 4.5); }
+            case "star_platinum.c2" -> heavyPunch(p, key, 16.0F);
+            case "star_platinum.c3" -> starFinger(p, key);
+            case "star_platinum.c4" -> grab(p, key);
+            case "star_platinum.c5" -> inhale(p, key);
+            case "star_platinum.c6" -> timeStop(p, key, 100, 900, 15);
             case "star_platinum.q1" -> superVision(p, key);
             case "star_platinum.q2" -> grabItems(p, key);
 
             // ===== THE WORLD =====
-            case "the_world.c1" -> { if (ready(p, key, 240)) Combat.barrage(p, 14, 4.5F, 4.5); }
-            case "the_world.c2" -> {
-                if (ready(p, key, 160)) {
-                    double r = Stands.range(p, 18);
-                    for (int i = 0; i < 5; i++) {
-                        Vec3 dir = p.getLookAngle().yRot((float) Math.toRadians(-20 + i * 10));
-                        Combat.lineDir(p, dir, r, ParticleTypes.CRIT);
-                        LivingEntity t = Combat.targetDir(p, dir, r);
-                        if (t != null) { t.invulnerableTime = 0; hit(p, t, 5.5F); }
-                    }
-                    sound(p, SoundEvents.ARROW_SHOOT, 1.0F, 1.4F);
-                }
-            }
-            case "the_world.c3" -> roadRoller(p, key);
-            case "the_world.c4" -> timeStop(p, key, 160, 1200);
-            case "the_world.c5" -> { if (ready(p, key, 1000)) Combat.barrage(p, 20, 7.0F, 5.0); }
+            case "the_world.c1" -> { if (ready(p, key, 300)) Combat.barrage(p, 20, 4.5F, 4.5); }
+            case "the_world.c2" -> heavyPunch(p, key, 18.0F);
+            case "the_world.c3" -> knives(p, key);
+            case "the_world.c4" -> grab(p, key);
+            case "the_world.c5" -> roadRoller(p, key);
+            case "the_world.c6" -> timeStop(p, key, 160, 1200, 12);
             case "the_world.q1" -> {
                 if (ready(p, key, 600)) {
                     effect(p, MobEffects.MOVEMENT_SPEED, 600, 2);
@@ -157,7 +145,7 @@ public final class StandAbilities {
             case "the_world.q2" -> blink(p, key);
 
             // ===== CRAZY DIAMOND =====
-            case "crazy_diamond.c1" -> { if (ready(p, key, 220)) Combat.barrage(p, 10, 4.0F, 4.5); }
+            case "crazy_diamond.c1" -> { if (ready(p, key, 300)) Combat.barrage(p, 25, 4.0F, 4.5); }
             case "crazy_diamond.c2" -> {
                 LivingEntity t = Combat.target(p, Stands.range(p, 5));
                 if (t == null) { Combat.msg(p, "no_target"); return; }
@@ -192,12 +180,6 @@ public final class StandAbilities {
                     lvl.sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 1.2, p.getZ(), 15, 3, 1, 3, 0.05);
                 }
             }
-            case "crazy_diamond.c5" -> {
-                if (ready(p, key, 1000)) {
-                    Combat.barrage(p, 25, 6.0F, 5.0);
-                    Scheduler.later(54, () -> { if (p.isAlive()) p.heal(10.0F); });
-                }
-            }
             case "crazy_diamond.q1" -> {
                 if (ready(p, key, 200)) {
                     LivingEntity t = Combat.target(p, Stands.range(p, 5));
@@ -226,7 +208,8 @@ public final class StandAbilities {
 
             // ===== KILLER QUEEN =====
             case "killer_queen.c1" -> killerBomb(p, key);
-            case "killer_queen.c2" -> {
+            case "killer_queen.c2" -> { if (ready(p, key, 240)) Combat.barrage(p, 12, 4.0F, 4.5); }
+            case "killer_queen.c3" -> {
                 if (ready(p, key, 900)) {
                     for (int k = 1; k <= 6; k++) {
                         Scheduler.later(k * 30, () -> {
@@ -243,7 +226,7 @@ public final class StandAbilities {
                     }
                 }
             }
-            case "killer_queen.c3" -> {
+            case "killer_queen.c4" -> {
                 if (ready(p, key, 200)) {
                     double r = Stands.range(p, 25);
                     LivingEntity t = Combat.target(p, r);
@@ -257,7 +240,7 @@ public final class StandAbilities {
                     boom(p, loc.x, loc.y, loc.z, 3.0F, t, 6.0F);
                 }
             }
-            case "killer_queen.c4" -> {
+            case "killer_queen.c5" -> {
                 if (ready(p, key, 600)) {
                     int i = 0;
                     for (LivingEntity e : Combat.around(p, Stands.range(p, 12))) {
@@ -269,7 +252,7 @@ public final class StandAbilities {
                     }
                 }
             }
-            case "killer_queen.c5" -> {
+            case "killer_queen.c6" -> {
                 if (ready(p, key, 6000)) {
                     BTD_UNTIL.put(p.getUUID(), Scheduler.now() + 1800);
                     HISTORY.remove(p.getUUID());
@@ -291,7 +274,8 @@ public final class StandAbilities {
             }
 
             // ===== GOLD EXPERIENCE =====
-            case "gold_experience.c1" -> {
+            case "gold_experience.c1" -> { if (ready(p, key, 240)) Combat.barrage(p, 14, 3.5F, 4.5); }
+            case "gold_experience.c2" -> {
                 LivingEntity t = Combat.target(p, Stands.range(p, 4));
                 if (t == null) { Combat.msg(p, "no_target"); return; }
                 if (ready(p, key, 120)) {
@@ -301,14 +285,14 @@ public final class StandAbilities {
                     ((ServerLevel) p.level()).sendParticles(ParticleTypes.HAPPY_VILLAGER, t.getX(), t.getY() + 1, t.getZ(), 15, 0.4, 0.6, 0.4, 0.1);
                 }
             }
-            case "gold_experience.c2" -> {
+            case "gold_experience.c3" -> {
                 if (ready(p, key, 160)) {
                     double r = Stands.range(p, 12);
                     Combat.line(p, ParticleTypes.HAPPY_VILLAGER, r);
                     for (LivingEntity e : Combat.ray(p, r)) hit(p, e, e instanceof Enemy ? 8.0F : 4.0F);
                 }
             }
-            case "gold_experience.c3" -> {
+            case "gold_experience.c4" -> {
                 LivingEntity t = Combat.target(p, Stands.range(p, 8));
                 if (t == null) { Combat.msg(p, "no_target"); return; }
                 if (ready(p, key, 240)) {
@@ -318,7 +302,7 @@ public final class StandAbilities {
                     ((ServerLevel) p.level()).sendParticles(ParticleTypes.COMPOSTER, t.getX(), t.getY() + 0.5, t.getZ(), 30, 0.4, 0.5, 0.4, 0.1);
                 }
             }
-            case "gold_experience.c4" -> {
+            case "gold_experience.c5" -> {
                 if (ready(p, key, 400)) {
                     ServerLevel lvl = (ServerLevel) p.level();
                     for (LivingEntity e : Combat.around(p, Stands.range(p, 6))) {
@@ -333,7 +317,7 @@ public final class StandAbilities {
                     lvl.sendParticles(ParticleTypes.HAPPY_VILLAGER, p.getX(), p.getY() + 1, p.getZ(), 50, 3, 1, 3, 0.1);
                 }
             }
-            case "gold_experience.c5" -> {
+            case "gold_experience.c6" -> {
                 LivingEntity t = Combat.target(p, Stands.range(p, 8));
                 if (t == null) { Combat.msg(p, "no_target"); return; }
                 if (ready(p, key, 1200)) {
@@ -381,9 +365,7 @@ public final class StandAbilities {
             }
 
             // ===== MAGICIAN'S RED =====
-            case "magicians_red.c1" -> {
-                if (ready(p, key, 140)) cone(p, 10, 0.88, 160, 4.0F);
-            }
+            case "magicians_red.c1" -> { if (ready(p, key, 140)) cone(p, 10, 0.88, 160, 4.0F); }
             case "magicians_red.c2" -> {
                 if (ready(p, key, 300)) {
                     ServerLevel lvl = (ServerLevel) p.level();
@@ -408,9 +390,7 @@ public final class StandAbilities {
                     }
                 }
             }
-            case "magicians_red.c4" -> {
-                if (ready(p, key, 500)) cone(p, 16, 0.8, 200, 10.0F);
-            }
+            case "magicians_red.c4" -> { if (ready(p, key, 500)) cone(p, 16, 0.8, 200, 10.0F); }
             case "magicians_red.c5" -> {
                 if (ready(p, key, 1100)) {
                     ServerLevel lvl = (ServerLevel) p.level();
@@ -420,7 +400,12 @@ public final class StandAbilities {
                         lvl.sendParticles(ParticleTypes.FLAME, e.getX(), e.getY(), e.getZ(), 30, 0.3, 1.5, 0.3, 0.05);
                     }
                     lvl.sendParticles(ParticleTypes.LAVA, p.getX(), p.getY() + 1, p.getZ(), 40, 4, 1, 4, 0.1);
-                    sound(p, SoundEvents.BLAZE_SHOOT, 1.5F, 0.5F);
+                }
+            }
+            case "magicians_red.c6" -> {
+                if (ready(p, key, 100)) {
+                    boolean on = StandManager.toggleRemote(p);
+                    Combat.msg(p, on ? "remote_on" : "remote_off");
                 }
             }
             case "magicians_red.q1" -> cook(p, key);
@@ -435,6 +420,102 @@ public final class StandAbilities {
     }
 
     // ---------- habilidades mais longas ----------
+    private static void heavyPunch(ServerPlayer p, String key, float dmg) {
+        LivingEntity t = Combat.target(p, Stands.range(p, 5.5));
+        if (t == null) { Combat.msg(p, "no_target"); return; }
+        if (!ready(p, key, 100)) return;
+        Scheduler.later(5, () -> {
+            if (!p.isAlive() || !t.isAlive()) return;
+            ServerLevel lvl = (ServerLevel) p.level();
+            t.invulnerableTime = 0;
+            hit(p, t, dmg);
+            t.knockback(2.6, p.getX() - t.getX(), p.getZ() - t.getZ());
+            lvl.sendParticles(ParticleTypes.EXPLOSION, t.getX(), t.getY() + 1, t.getZ(), 2, 0.2, 0.2, 0.2, 0);
+            lvl.playSound(null, t.blockPosition(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1.5F, 0.6F);
+        });
+    }
+
+    private static void starFinger(ServerPlayer p, String key) {
+        if (!ready(p, key, 160)) return;
+        double r = Stands.range(p, 12);
+        Combat.line(p, ParticleTypes.END_ROD, r);
+        for (LivingEntity e : Combat.ray(p, r)) hit(p, e, 9.0F);
+    }
+
+    private static void inhale(ServerPlayer p, String key) {
+        if (!ready(p, key, 300)) return;
+        ServerLevel lvl = (ServerLevel) p.level();
+        for (LivingEntity e : Combat.around(p, Stands.range(p, 10))) {
+            Vec3 pull = p.position().subtract(e.position()).normalize().scale(1.1);
+            e.setDeltaMovement(pull.x, 0.3, pull.z);
+            e.hurtMarked = true;
+            effect(e, MobEffects.MOVEMENT_SLOWDOWN, 40, 1);
+        }
+        lvl.sendParticles(ParticleTypes.POOF, p.getX(), p.getY() + 1, p.getZ(), 40, 3, 1, 3, 0.1);
+        sound(p, SoundEvents.ENDER_DRAGON_FLAP, 1.0F, 0.6F);
+    }
+
+    private static void knives(ServerPlayer p, String key) {
+        if (!ready(p, key, 160)) return;
+        double r = Stands.range(p, 18);
+        for (int i = 0; i < 5; i++) {
+            Vec3 dir = p.getLookAngle().yRot((float) Math.toRadians(-20 + i * 10));
+            Combat.lineDir(p, dir, r, ParticleTypes.CRIT);
+            LivingEntity t = Combat.targetDir(p, dir, r);
+            if (t != null) { t.invulnerableTime = 0; hit(p, t, 5.5F); }
+        }
+        sound(p, SoundEvents.ARROW_SHOOT, 1.0F, 1.4F);
+    }
+
+    /** Agarrar: sem agachar = pega um bloco e arremessa; agachado = arremessa o item da mao. */
+    private static void grab(ServerPlayer p, String key) {
+        ServerLevel lvl = (ServerLevel) p.level();
+        Vec3 look = p.getLookAngle();
+        Vec3 from = p.getEyePosition().add(look.scale(1.4));
+
+        if (p.isShiftKeyDown()) {
+            ItemStack held = p.getMainHandItem();
+            if (held.isEmpty()) { Combat.msg(p, "grab_no_item"); return; }
+            if (!ready(p, key, 60)) return;
+            ItemStack one = held.split(1);
+            ItemEntity ie = new ItemEntity(lvl, from.x, from.y - 0.2, from.z, one);
+            ie.setDeltaMovement(look.scale(1.9));
+            ie.setPickUpDelay(30);
+            lvl.addFreshEntity(ie);
+            flightDamage(p, ie, 7.0F, 24);
+        } else {
+            HitResult hr = p.pick(Stands.range(p, 6.0), 0.0F, false);
+            if (hr.getType() != HitResult.Type.BLOCK) { Combat.msg(p, "grab_no_block"); return; }
+            BlockPos pos = ((BlockHitResult) hr).getBlockPos();
+            BlockState st = lvl.getBlockState(pos);
+            float hard = st.getDestroySpeed(lvl, pos);
+            if (st.isAir() || st.hasBlockEntity() || hard < 0 || hard > 20) { Combat.msg(p, "grab_cant"); return; }
+            if (!ready(p, key, 60)) return;
+            FallingBlockEntity fb = FallingBlockEntity.fall(lvl, pos, st);
+            fb.setPos(from.x, from.y - 0.5, from.z);
+            fb.setDeltaMovement(look.scale(1.7).add(0, 0.1, 0));
+            fb.hurtMarked = true;
+            fb.setHurtsEntities(4.0F, 40);
+            flightDamage(p, fb, 10.0F, 30);
+        }
+    }
+
+    /** Dano ao tocar em um alvo enquanto o objeto arremessado voa. */
+    private static void flightDamage(ServerPlayer p, Entity proj, float dmg, int ticksLeft) {
+        Scheduler.later(2, () -> {
+            if (!proj.isAlive() || ticksLeft <= 0) return;
+            for (LivingEntity e : proj.level().getEntitiesOfClass(LivingEntity.class, proj.getBoundingBox().inflate(0.6),
+                    x -> x != p && x.isAlive())) {
+                e.invulnerableTime = 0;
+                hit(p, e, dmg);
+                e.knockback(1.0, p.getX() - e.getX(), p.getZ() - e.getZ());
+                proj.setDeltaMovement(Vec3.ZERO);
+                return;
+            }
+            flightDamage(p, proj, dmg, ticksLeft - 2);
+        });
+    }
+
     private static void cone(ServerPlayer p, double range, double dot, int fireTicks, float dmg) {
         ServerLevel lvl = (ServerLevel) p.level();
         double r = Stands.range(p, range);
@@ -535,6 +616,7 @@ public final class StandAbilities {
             }
             if (!ready(p, key, 20)) return;
             BOMBS.remove(p.getUUID());
+            StandSounds.play(p, ModSounds.KILLER_QUEEN_DETONATE, 1.5F);
             for (UUID id : set) {
                 Entity e = lvl.getEntity(id);
                 if (e != null && e.isAlive()) {
@@ -595,7 +677,6 @@ public final class StandAbilities {
         return until != null && until > Scheduler.now();
     }
 
-    /** Chamado a cada tick: guarda o estado dos ultimos ~10s enquanto Bites the Dust esta armado. */
     public static void historyTick(ServerPlayer p, int tick) {
         if (!BTD_UNTIL.containsKey(p.getUUID())) return;
         if (!isArmed(p)) {
@@ -609,7 +690,6 @@ public final class StandAbilities {
         while (q.size() > 10) q.removeFirst();
     }
 
-    /** Rebobina o tempo: volta ~10s no passado e revive. */
     public static void rewind(ServerPlayer p) {
         Deque<Snap> q = HISTORY.get(p.getUUID());
         Snap s = (q == null || q.isEmpty()) ? null : q.peekFirst();

@@ -20,12 +20,18 @@ public class JojoData {
     public boolean aja = false;
     public int blood = 20;
     public int sunscreen = 0;
+    /** 9 slots da hotbar de habilidades (id da habilidade ou ""). */
+    public List<String> hotbar = new ArrayList<>(List.of("", "", "", "", "", "", "", "", ""));
+    /** "Respiracao" usada pelo tempo parado. */
+    public int breath = 100;
+    /** Modo de combate (nao salvo). */
+    public boolean combat = false;
 
     public JojoData() {}
 
     public JojoData(String stand, boolean standActive, int standXp, int standUnlocks, List<Integer> stats,
                     boolean hamon, int hamonStage, int hamonProgress, int hamonEnergy,
-                    boolean vampire, boolean aja, int blood, int sunscreen) {
+                    boolean vampire, boolean aja, int blood, int sunscreen, List<String> hotbar, int breath) {
         this.stand = stand;
         this.standActive = standActive;
         this.standXp = standXp;
@@ -40,6 +46,9 @@ public class JojoData {
         this.aja = aja;
         this.blood = blood;
         this.sunscreen = sunscreen;
+        this.hotbar = new ArrayList<>(hotbar);
+        while (this.hotbar.size() < 9) this.hotbar.add("");
+        this.breath = breath;
     }
 
     public static final Codec<JojoData> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -55,12 +64,14 @@ public class JojoData {
             Codec.BOOL.optionalFieldOf("vampire", false).forGetter(d -> d.vampire),
             Codec.BOOL.optionalFieldOf("aja", false).forGetter(d -> d.aja),
             Codec.INT.optionalFieldOf("blood", 20).forGetter(d -> d.blood),
-            Codec.INT.optionalFieldOf("sunscreen", 0).forGetter(d -> d.sunscreen)
+            Codec.INT.optionalFieldOf("sunscreen", 0).forGetter(d -> d.sunscreen),
+            Codec.STRING.listOf().optionalFieldOf("hotbar", List.of()).forGetter(d -> d.hotbar),
+            Codec.INT.optionalFieldOf("breath", 100).forGetter(d -> d.breath)
     ).apply(i, JojoData::new));
 
     public JojoData copy() {
         return new JojoData(stand, standActive, standXp, standUnlocks, stats, hamon, hamonStage,
-                hamonProgress, hamonEnergy, vampire, aja, blood, sunscreen);
+                hamonProgress, hamonEnergy, vampire, aja, blood, sunscreen, hotbar, breath);
     }
 
     public int stat(int i) {

@@ -92,9 +92,12 @@ public final class Combat {
 
     // ---------- dano ----------
     public static void hit(ServerPlayer p, LivingEntity t, float dmg) {
+        float d = dmg;
+        if (t instanceof ServerPlayer tp && tp != p) d = StandClash.filter(p, tp, dmg);
+        if (d <= 0.0F) return;
         abilityHit = true;
         try {
-            t.hurt(p.damageSources().playerAttack(p), dmg);
+            t.hurt(p.damageSources().playerAttack(p), d);
         } finally {
             abilityHit = false;
         }
@@ -111,7 +114,16 @@ public final class Combat {
                 && lvl.canSeeSky(BlockPos.containing(e.getX(), e.getEyeY(), e.getZ()));
     }
 
-    /** Rajada de socos (ORA ORA / MUDA MUDA). Usa os atributos do Stand (Poder/Alcance). */
+    /** Entidades na area dos punhos do Stand (a frente do jogador). */
+    public static List<LivingEntity> standReach(ServerPlayer p, double forward, double radius) {
+        Vec3 center = p.getEyePosition().add(p.getLookAngle().scale(forward));
+        return p.level().getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(center, center).inflate(radius + 1.0),
+                e -> e != p && e.isAlive() && !e.isSpectator()
+                        && e.getBoundingBox().getCenter().distanceToSqr(center) <= radius * radius
+                        && !(e instanceof com.jojomod.entity.StandEntity));
+    }
+
+    /** Rajada de socos (ORA ORA / MUDA MUDA): todos os punhos acertam o que estiver na frente do Stand. */
     public static void barrage(ServerPlayer p, int hits, float dmg, double range) {
         float d = Stands.dmg(p, dmg);
         double r = Stands.range(p, range);
@@ -119,15 +131,16 @@ public final class Combat {
             Scheduler.later(1 + i * 2, () -> {
                 if (!p.isAlive()) return;
                 ServerLevel lvl = (ServerLevel) p.level();
-                Vec3 front = p.getEyePosition().add(p.getLookAngle().scale(1.8));
-                double ox = (lvl.random.nextDouble() - 0.5) * 0.9;
-                double oy = (lvl.random.nextDouble() - 0.5) * 0.9;
-                double oz = (lvl.random.nextDouble() - 0.5) * 0.9;
-                lvl.sendParticles(ParticleTypes.CRIT, front.x + ox, front.y + oy, front.z + oz, 4, 0.2, 0.2, 0.2, 0.2);
+                Vec3 center = p.getEyePosition().add(p.getLookAngle().scale(2.4));
+                for (int k = 0; k < 3; k++) {
+                    lvl.sendParticles(ParticleTypes.CRIT, center.x + (lvl.random.nextDouble() - 0.5) * 1.6,
+                            center.y + (lvl.random.nextDouble() - 0.5) * 1.4, center.z + (lvl.random.nextDouble() - 0.5) * 1.6,
+                            2, 0.1, 0.1, 0.1, 0.2);
+                }
                 lvl.playSound(null, p.blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS,
-                        0.8F, 0.8F + lvl.random.nextFloat() * 0.4F);
-                LivingEntity t = target(p, r);
-                if (t != null) {
+                        0.5F, 0.8F + lvl.random.nextFloat() * 0.4F);
+                for (LivingEntity t : standReach(p, 2.4, 1.9)) {
+                    if (t.distanceTo(p) > r + 1.5) continue;
                     t.invulnerableTime = 0;
                     hit(p, t, d);
                 }

@@ -1,6 +1,5 @@
 package com.jojomod.client;
 
-import com.jojomod.JojoMod;
 import com.jojomod.Quests;
 import com.jojomod.Stands;
 import com.jojomod.network.ActionPayload;
@@ -8,22 +7,18 @@ import com.jojomod.network.ClientState;
 import com.jojomod.network.SyncPayload;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Tela de status (tecla J): aba Info + aba Arvore de habilidades do Stand. */
+/** Tela de status (J): aba Info + aba Arvore de habilidades do Stand. Layout espacado e grande. */
 public class JojoStatusScreen extends Screen {
-    private static final int W = 340;
-    private static final int H = 214;
-
     private int tab = 0;
-    private int left;
-    private int top;
+    private int left, top, W, H;
 
     private record Node(String id, String slot, String nameKey, String descKey, int x, int y, int w, int h) {}
 
@@ -33,12 +28,14 @@ public class JojoStatusScreen extends Screen {
 
     @Override
     protected void init() {
+        W = Math.min(width - 30, 580);
+        H = Math.min(height - 60, 340);
         left = (width - W) / 2;
-        top = (height - H) / 2;
+        top = (height - H) / 2 + 8;
         addRenderableWidget(Button.builder(Component.translatable("gui.jojomod.tab_info"), b -> tab = 0)
-                .bounds(left, top - 24, 100, 20).build());
+                .bounds(left, top - 26, 110, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.jojomod.tab_tree"), b -> tab = 1)
-                .bounds(left + 104, top - 24, 120, 20).build());
+                .bounds(left + 116, top - 26, 150, 20).build());
     }
 
     @Override
@@ -47,108 +44,130 @@ public class JojoStatusScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(int key, int scan, int mods) {
+        if (ClientModBus.STATUS.matches(key, scan)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(key, scan, mods);
+    }
+
+    @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         super.render(g, mx, my, pt);
         g.fill(left - 2, top - 2, left + W + 2, top + H + 2, 0xFF000000);
-        g.fill(left, top, left + W, top + H, 0xEE14141E);
+        g.fill(left, top, left + W, top + H, 0xF0121220);
         if (tab == 0) renderInfo(g);
         else renderTree(g, mx, my);
     }
 
-    // =================== ABA INFO ===================
-    private int line(GuiGraphics g, Component text, int x, int y, int color) {
-        g.drawString(font, text, x, y, color, false);
-        return y + 11;
+    // ---------- util de texto ----------
+    /** Escreve texto quebrando linha na largura dada; devolve o proximo y. */
+    private int text(GuiGraphics g, Component c, int x, int y, int width, int color) {
+        List<FormattedCharSequence> lines = font.split(c, width);
+        for (FormattedCharSequence l : lines) {
+            g.drawString(font, l, x, y, color, false);
+            y += 12;
+        }
+        return y + 2;
     }
 
+    private int header(GuiGraphics g, String key, int x, int y, int width) {
+        g.drawString(font, Component.translatable(key), x, y, 0xFFD700, false);
+        g.fill(x, y + 11, x + width, y + 12, 0x66FFD700);
+        return y + 18;
+    }
+
+    // =================== ABA INFO ===================
     private void renderInfo(GuiGraphics g) {
         SyncPayload s = ClientState.sync;
-        int x = left + 8;
-        int y = top + 8;
+        int pad = 18;
+        int colW = (int) ((W - pad * 2) * 0.30);
+        int x1 = left + pad;
+        int x2 = x1 + colW + 18;
+        int y;
 
-        // ---- Stand ----
-        y = line(g, Component.translatable("gui.jojomod.section_stand"), x, y, 0xFFD700);
+        // ---- coluna 1: Stand ----
+        y = top + 14;
+        y = header(g, "gui.jojomod.section_stand", x1, y, colW);
         if (s.stand().isEmpty()) {
-            y = line(g, Component.translatable("gui.jojomod.no_stand"), x, y, 0x999999);
+            y = text(g, Component.translatable("gui.jojomod.no_stand"), x1, y, colW, 0x999999);
         } else {
             int level = 1 + Integer.bitCount(s.unlocks());
             for (int v : s.stats()) level += v;
-            y = line(g, Component.translatable("stand.jojomod." + s.stand()), x, y, 0xFFFFFF);
-            y = line(g, Component.translatable("gui.jojomod.level", level), x, y, 0xCCCCCC);
-            y = line(g, Component.translatable("gui.jojomod.xp", s.xp()), x, y, 0x55FF55);
-            y = line(g, Component.translatable(s.standActive() ? "gui.jojomod.stand_out" : "gui.jojomod.stand_in"), x, y, 0xAAAAAA);
-            y = line(g, Component.translatable("gui.jojomod.passives"), x, y, 0xFFAA00);
-            y = line(g, Component.translatable("ability.jojomod." + s.stand() + ".p1"), x + 4, y, 0xDDDDDD);
-            if (Stands.unlocked("p2", s.unlocks())) {
-                y = line(g, Component.translatable("ability.jojomod." + s.stand() + ".p2"), x + 4, y, 0xDDDDDD);
+            y = text(g, Component.translatable("stand.jojomod." + s.stand()), x1, y, colW, 0xFFFFFF);
+            y = text(g, Component.translatable("gui.jojomod.level", level), x1, y, colW, 0xCCCCCC);
+            y = text(g, Component.translatable("gui.jojomod.xp", s.xp()), x1, y, colW, 0x55FF55);
+            y = text(g, Component.translatable(s.standActive() ? "gui.jojomod.stand_out" : "gui.jojomod.stand_in"), x1, y, colW, 0xAAAAAA);
+            y += 6;
+            y = header(g, "gui.jojomod.passives", x1, y, colW);
+            y = text(g, Component.translatable("ability.jojomod." + s.stand() + ".p1"), x1 + 4, y, colW - 4, 0xDDDDDD);
+            if (Stands.unlocked(s.stand(), "p2", s.unlocks())) {
+                y = text(g, Component.translatable("ability.jojomod." + s.stand() + ".p2"), x1 + 4, y, colW - 4, 0xDDDDDD);
             } else {
-                y = line(g, Component.translatable("gui.jojomod.p2_locked"), x + 4, y, 0x777777);
+                y = text(g, Component.translatable("gui.jojomod.p2_locked"), x1 + 4, y, colW - 4, 0x777777);
             }
-            y = line(g, Component.translatable("gui.jojomod.stat_bonuses"), x, y, 0xFFAA00);
-            y = line(g, Component.literal("+" + 8 * s.stats().get(0) + "% " + I18n.get("stat.jojomod.power")
-                    + "  -" + 6 * s.stats().get(1) + "% CD"), x + 4, y, 0xDDDDDD);
-            y = line(g, Component.literal("+" + (0.5 * s.stats().get(2)) + " " + I18n.get("stat.jojomod.range")
-                    + "  -" + 2 * s.stats().get(3) + "% dmg"), x + 4, y, 0xDDDDDD);
+            y += 6;
+            y = header(g, "gui.jojomod.stat_bonuses", x1, y, colW);
+            y = text(g, Component.literal("+" + 8 * s.stats().get(0) + "% " + I18n.get("stat.jojomod.power")
+                    + " | -" + 6 * s.stats().get(1) + "% CD"), x1 + 4, y, colW - 4, 0xDDDDDD);
+            y = text(g, Component.literal("+" + (0.5 * s.stats().get(2)) + " " + I18n.get("stat.jojomod.range")
+                    + " | -" + 2 * s.stats().get(3) + "% dmg"), x1 + 4, y, colW - 4, 0xDDDDDD);
         }
 
-        // ---- Hamon ----
-        y += 4;
-        y = line(g, Component.translatable("gui.jojomod.section_hamon"), x, y, 0xFFD700);
+        // ---- coluna 2: Hamon + Vampiro ----
+        y = top + 14;
+        y = header(g, "gui.jojomod.section_hamon", x2, y, colW);
         if (!s.hamon()) {
-            y = line(g, Component.translatable("gui.jojomod.hamon_none"), x, y, 0x999999);
+            y = text(g, Component.translatable("gui.jojomod.hamon_none"), x2, y, colW, 0x999999);
         } else {
-            y = line(g, Component.translatable("gui.jojomod.hamon_stage", Math.min(s.hamonStage(), Quests.QUESTS.length), Quests.QUESTS.length), x, y, 0xFFFFFF);
-            y = line(g, Component.translatable("gui.jojomod.hamon_energy", s.energy()), x, y, 0xFFDD55);
-            y = line(g, Component.translatable("gui.jojomod.hamon_buff"), x, y, 0xDDDDDD);
+            y = text(g, Component.translatable("gui.jojomod.hamon_stage", Math.min(s.hamonStage(), Quests.QUESTS.length), Quests.QUESTS.length), x2, y, colW, 0xFFFFFF);
+            y = text(g, Component.translatable("gui.jojomod.hamon_energy", s.energy()), x2, y, colW, 0xFFDD55);
+            y = text(g, Component.translatable("gui.jojomod.hamon_buff"), x2, y, colW, 0xDDDDDD);
         }
-
-        // ---- Vampiro ----
-        y += 4;
-        y = line(g, Component.translatable("gui.jojomod.section_vampire"), x, y, 0xFFD700);
+        y += 8;
+        y = header(g, "gui.jojomod.section_vampire", x2, y, colW);
         if (!s.vampire()) {
-            y = line(g, Component.translatable(s.maskOn() ? "gui.jojomod.vampire_ready" : "gui.jojomod.vampire_none"), x, y, 0x999999);
+            y = text(g, Component.translatable(s.maskOn() ? "gui.jojomod.vampire_ready" : "gui.jojomod.vampire_none"), x2, y, colW, 0x999999);
         } else {
-            y = line(g, Component.translatable("gui.jojomod.blood", s.blood()), x, y, 0xFF5555);
-            y = line(g, Component.translatable("gui.jojomod.vampire_buff"), x, y, 0xDDDDDD);
-            y = line(g, Component.translatable(s.aja() ? "gui.jojomod.aja_yes" : "gui.jojomod.aja_no"), x, y, s.aja() ? 0xFF8844 : 0xAAAAAA);
-            if (s.sunscreenSec() > 0) y = line(g, Component.translatable("gui.jojomod.sunscreen", s.sunscreenSec()), x, y, 0xFFFF55);
+            y = text(g, Component.translatable("gui.jojomod.blood", s.blood()), x2, y, colW, 0xFF5555);
+            y = text(g, Component.translatable("gui.jojomod.vampire_buff"), x2, y, colW, 0xDDDDDD);
+            y = text(g, Component.translatable(s.aja() ? "gui.jojomod.aja_yes" : "gui.jojomod.aja_no"), x2, y, colW, s.aja() ? 0xFF8844 : 0xAAAAAA);
+            if (s.sunscreenSec() > 0) y = text(g, Component.translatable("gui.jojomod.sunscreen", s.sunscreenSec()), x2, y, colW, 0xFFFF55);
         }
+        y += 8;
+        y = header(g, "gui.jojomod.section_combat_mode", x2, y, colW);
+        text(g, Component.translatable("gui.jojomod.combat_help"), x2, y, colW, 0xAAAAAA);
 
-        // ---- Hexagono ----
-        if (!s.stand().isEmpty()) drawHexagon(g, left + W - 92, top + 108, 58, s);
+        // ---- hexagono ----
+        if (!s.stand().isEmpty()) {
+            int r = Math.min(58, H / 6);
+            drawHexagon(g, left + W - r - 70, top + H / 2, r, s);
+        }
     }
 
     private void drawHexagon(GuiGraphics g, int cx, int cy, int radius, SyncPayload s) {
-        double[] px = new double[6];
-        double[] py = new double[6];
-        double[] sx = new double[6];
-        double[] sy = new double[6];
+        double[] px = new double[6], py = new double[6], sx = new double[6], sy = new double[6];
         for (int i = 0; i < 6; i++) {
             double a = -Math.PI / 2 + i * Math.PI / 3;
             px[i] = cx + Math.cos(a) * radius;
             py[i] = cy + Math.sin(a) * radius;
-            double f = s.stats().get(i) / (double) Stands.MAX_STAT;
-            f = Math.max(0.08, f);
+            double f = Math.max(0.08, s.stats().get(i) / (double) Stands.MAX_STAT);
             sx[i] = cx + Math.cos(a) * radius * f;
             sy[i] = cy + Math.sin(a) * radius * f;
         }
-        // preenchimento da forma dos atributos (scanline, regra par-impar)
         for (int y = cy - radius; y <= cy + radius; y++) {
             List<Double> xs = new ArrayList<>();
             for (int i = 0; i < 6; i++) {
                 int j = (i + 1) % 6;
-                double y1 = sy[i];
-                double y2 = sy[j];
-                if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) {
-                    xs.add(sx[i] + (y - y1) / (y2 - y1) * (sx[j] - sx[i]));
-                }
+                double y1 = sy[i], y2 = sy[j];
+                if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) xs.add(sx[i] + (y - y1) / (y2 - y1) * (sx[j] - sx[i]));
             }
             xs.sort(Double::compare);
             for (int k = 0; k + 1 < xs.size(); k += 2) {
                 g.fill((int) Math.round(xs.get(k)), y, (int) Math.round(xs.get(k + 1)), y + 1, 0xAA8E44AD);
             }
         }
-        // contorno e eixos
         for (int ring = 1; ring <= Stands.MAX_STAT; ring++) {
             double f = ring / (double) Stands.MAX_STAT;
             for (int i = 0; i < 6; i++) {
@@ -161,10 +180,11 @@ public class JojoStatusScreen extends Screen {
             drawLine(g, cx, cy, px[i], py[i], 0x66FFFFFF);
             Component name = Component.translatable("stat.jojomod." + Stands.STAT_KEYS[i]);
             int tw = font.width(name);
-            double lx = cx + (px[i] - cx) * 1.28;
-            double ly = cy + (py[i] - cy) * 1.2;
-            g.drawString(font, name, (int) lx - tw / 2, (int) ly - 4, 0xFFFFFF, false);
-            g.drawString(font, "Lv " + s.stats().get(i), (int) lx - 10, (int) ly + 6, 0xFFD700, false);
+            double lx = cx + (px[i] - cx) * 1.3;
+            double ly = cy + (py[i] - cy) * 1.28;
+            g.drawString(font, name, (int) lx - tw / 2, (int) ly - 8, 0xFFFFFF, false);
+            String lv = "Lv " + s.stats().get(i);
+            g.drawString(font, lv, (int) lx - font.width(lv) / 2, (int) ly + 2, 0xFFD700, false);
         }
     }
 
@@ -181,42 +201,47 @@ public class JojoStatusScreen extends Screen {
     // =================== ABA ARVORE ===================
     private List<Node> buildNodes(SyncPayload s) {
         List<Node> nodes = new ArrayList<>();
-        int bw = 60;
-        int bh = 36;
         String st = s.stand();
-        // combate
-        String[] combat = {"c1", "c2", "c3", "c4", "c5"};
-        for (int i = 0; i < combat.length; i++) {
-            nodes.add(slotNode(st, combat[i], left + 10 + i * 64, top + 34, bw, bh));
+        int gap = 8;
+        int nw = Math.min(92, (W - 40 - 5 * gap) / 6);
+        int nh = 54;
+        int x0 = left + 20;
+        int rowCombat = top + 44;
+        int rowOther = top + 44 + nh + 36;
+        int rowStats = top + 44 + 2 * (nh + 36);
+
+        int c = 0, o = 0;
+        for (String slot : Stands.slots(st)) {
+            if (slot.startsWith("c")) {
+                nodes.add(slotNode(st, slot, x0 + c * (nw + gap), rowCombat, nw, nh));
+                c++;
+            } else {
+                nodes.add(slotNode(st, slot, x0 + o * (nw + gap), rowOther, nw, nh));
+                o++;
+            }
         }
-        // qualidade de vida + passivos
-        nodes.add(slotNode(st, "q1", left + 10, top + 92, bw, bh));
-        nodes.add(slotNode(st, "q2", left + 74, top + 92, bw, bh));
-        nodes.add(slotNode(st, "p1", left + 202, top + 92, bw, bh));
-        nodes.add(slotNode(st, "p2", left + 266, top + 92, bw, bh));
-        // atributos
+        int sw = Math.min(80, (W - 40 - 5 * gap) / 6);
         for (int i = 0; i < 6; i++) {
             nodes.add(new Node("s" + i, "stat" + i, "stat.jojomod." + Stands.STAT_KEYS[i],
-                    "stat.jojomod." + Stands.STAT_KEYS[i] + ".desc", left + 10 + i * 54, top + 152, 50, 40));
+                    "stat.jojomod." + Stands.STAT_KEYS[i] + ".desc", x0 + i * (sw + gap), rowStats, sw, 46));
         }
         return nodes;
     }
 
     private Node slotNode(String stand, String slot, int x, int y, int w, int h) {
-        int b = Stands.bit(slot);
+        int b = Stands.bit(stand, slot);
         String id = b < 0 ? "free" : "u" + b;
         return new Node(id, slot, "ability.jojomod." + stand + "." + slot, "ability.jojomod." + stand + "." + slot + ".desc", x, y, w, h);
     }
 
     private boolean isUnlocked(SyncPayload s, Node n) {
         if (n.slot().startsWith("stat")) return false;
-        return Stands.unlocked(n.slot(), s.unlocks());
+        return Stands.unlocked(s.stand(), n.slot(), s.unlocks());
     }
 
     private int costOf(SyncPayload s, Node n) {
         if (n.slot().startsWith("stat")) {
-            int i = Integer.parseInt(n.slot().substring(4));
-            int lvl = s.stats().get(i);
+            int lvl = s.stats().get(Integer.parseInt(n.slot().substring(4)));
             return lvl >= Stands.MAX_STAT ? -1 : Stands.statCost(lvl);
         }
         return Stands.unlockCost(s.stand(), n.slot());
@@ -228,12 +253,11 @@ public class JojoStatusScreen extends Screen {
             g.drawCenteredString(font, Component.translatable("gui.jojomod.no_stand"), left + W / 2, top + H / 2, 0x999999);
             return;
         }
-        g.drawString(font, Component.translatable("gui.jojomod.xp", s.xp()), left + 10, top + 8, 0x55FF55, false);
-        g.drawString(font, Component.translatable("gui.jojomod.tree_help"), left + 100, top + 8, 0x888888, false);
-        g.drawString(font, Component.translatable("gui.jojomod.section_combat"), left + 10, top + 22, 0xFFAA00, false);
-        g.drawString(font, Component.translatable("gui.jojomod.section_qol"), left + 10, top + 80, 0xFFAA00, false);
-        g.drawString(font, Component.translatable("gui.jojomod.passives"), left + 202, top + 80, 0xFFAA00, false);
-        g.drawString(font, Component.translatable("gui.jojomod.section_stats"), left + 10, top + 140, 0xFFAA00, false);
+        g.drawString(font, Component.translatable("gui.jojomod.xp", s.xp()), left + 20, top + 10, 0x55FF55, false);
+        g.drawString(font, Component.translatable("gui.jojomod.tree_help"), left + 150, top + 10, 0x888888, false);
+        g.drawString(font, Component.translatable("gui.jojomod.section_combat"), left + 20, top + 30, 0xFFAA00, false);
+        g.drawString(font, Component.translatable("gui.jojomod.section_qol_passive"), left + 20, top + 44 + 54 + 20, 0xFFAA00, false);
+        g.drawString(font, Component.translatable("gui.jojomod.section_stats"), left + 20, top + 44 + 2 * 90 - 16, 0xFFAA00, false);
 
         Node hover = null;
         for (Node n : buildNodes(s)) {
@@ -249,26 +273,24 @@ public class JojoStatusScreen extends Screen {
 
             g.fill(n.x() - 1, n.y() - 1, n.x() + n.w() + 1, n.y() + n.h() + 1, color);
             g.fill(n.x(), n.y(), n.x() + n.w(), n.y() + n.h(), 0xFF1B1B26);
-            String name = I18n.get(n.nameKey());
-            g.drawString(font, font.plainSubstrByWidth(name, n.w() - 4), n.x() + 3, n.y() + 4, 0xFFFFFF, false);
+            List<FormattedCharSequence> lines = font.split(Component.translatable(n.nameKey()), n.w() - 8);
+            for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawString(font, lines.get(i), n.x() + 4, n.y() + 4 + i * 11, 0xFFFFFF, false);
             String sub;
             if (stat) sub = cost < 0 ? "MAX" : "Lv" + s.stats().get(Integer.parseInt(n.slot().substring(4))) + " | " + cost;
             else if (unlocked || free) sub = "OK";
             else sub = cost + " XP";
-            g.drawString(font, sub, n.x() + 3, n.y() + n.h() - 12, afford || unlocked || free ? 0xAAFFAA : 0xFF8888, false);
-
+            g.drawString(font, sub, n.x() + 4, n.y() + n.h() - 13, afford || unlocked || free ? 0xAAFFAA : 0xFF8888, false);
             if (mx >= n.x() && mx < n.x() + n.w() && my >= n.y() && my < n.y() + n.h()) hover = n;
         }
-        // setas simples entre os nos de combate
-        for (int i = 0; i < 4; i++) {
-            g.drawString(font, ">", left + 10 + i * 64 + 61, top + 48, 0xAAAAAA, false);
-        }
         if (hover != null) {
-            List<Component> tip = new ArrayList<>();
-            tip.add(Component.translatable(hover.nameKey()));
-            tip.add(Component.translatable(hover.descKey()));
-            g.renderTooltip(font, tip.get(0), mx, my);
-            g.drawString(font, Component.translatable(hover.descKey()), left + 10, top + H - 14, 0xDDDDDD, false);
+            g.fill(left + 10, top + H - 40, left + W - 10, top + H - 6, 0xFF0A0A12);
+            g.drawString(font, Component.translatable(hover.nameKey()), left + 16, top + H - 36, 0xFFD700, false);
+            int yy = top + H - 24;
+            for (FormattedCharSequence l : font.split(Component.translatable(hover.descKey()), W - 32)) {
+                g.drawString(font, l, left + 16, yy, 0xDDDDDD, false);
+                yy += 10;
+                if (yy > top + H - 8) break;
+            }
         }
     }
 

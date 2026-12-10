@@ -2,6 +2,7 @@ package com.jojomod.network;
 
 import com.jojomod.ModAttachments;
 import com.jojomod.ModItems;
+import com.jojomod.Stands;
 import com.jojomod.data.JojoData;
 import java.util.HashMap;
 import java.util.List;
@@ -21,7 +22,8 @@ public final class Sync {
         JojoData d = p.getData(ModAttachments.JOJO);
         return new SyncPayload(d.stand, d.standActive, d.standXp, d.standUnlocks, List.copyOf(d.stats),
                 d.hamon, d.hamonStage, d.hamonProgress, d.hamonEnergy, d.vampire, d.aja, d.blood,
-                (d.sunscreen + 19) / 20, p.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.STONE_MASK.get()));
+                (d.sunscreen + 19) / 20, p.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.STONE_MASK.get()),
+                List.copyOf(d.hotbar), d.combat, d.breath, Stands.maxBreath(d));
     }
 
     public static void tick(ServerPlayer p) {

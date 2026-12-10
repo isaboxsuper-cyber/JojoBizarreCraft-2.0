@@ -29,6 +29,11 @@ public class StandEntity extends Entity {
     public static final EntityDataAccessor<Integer> ACTION_SEQ =
             SynchedEntityData.defineId(StandEntity.class, EntityDataSerializers.INT);
 
+    public static final EntityDataAccessor<Boolean> COMBAT =
+            SynchedEntityData.defineId(StandEntity.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Boolean> REMOTE =
+            SynchedEntityData.defineId(StandEntity.class, EntityDataSerializers.BOOLEAN);
+
     public static final int PHASE_APPEAR = 0;
     public static final int PHASE_NORMAL = 1;
     public static final int PHASE_DISAPPEAR = 2;
@@ -41,6 +46,8 @@ public class StandEntity extends Entity {
     public static final int ACT_POSE = 4;
     public static final int ACT_GRAB = 5;
     public static final int ACT_BLOCK = 6;
+    public static final int ACT_HEAVY = 7;
+    public static final int ACT_TIMESTOP = 8;
 
     // ----- estado de animacao (cliente) -----
     public int phaseAge = 0;
@@ -48,6 +55,7 @@ public class StandEntity extends Entity {
     public float f, fPrev, s, sPrev;            // velocidade do dono: frente / lado (blocos por tick)
     public float walkPhase, walkPhasePrev;
     public int punchCounter = 0;
+    public float cb, cbPrev;                    // transicao suave do modo de combate
     private float prevAttack = 0.0F;
 
     public StandEntity(EntityType<? extends StandEntity> type, Level level) {
@@ -63,6 +71,8 @@ public class StandEntity extends Entity {
         builder.define(ACTION, ACT_NONE);
         builder.define(ACTION_TICKS, 0);
         builder.define(ACTION_SEQ, 0);
+        builder.define(COMBAT, false);
+        builder.define(REMOTE, false);
     }
 
     @Override
@@ -78,6 +88,11 @@ public class StandEntity extends Entity {
     public int phase() { return entityData.get(PHASE); }
     public int action() { return entityData.get(ACTION); }
     public int actionTicks() { return entityData.get(ACTION_TICKS); }
+
+    public boolean combat() { return entityData.get(COMBAT); }
+    public boolean remote() { return entityData.get(REMOTE); }
+    public void setCombat(boolean v) { if (combat() != v) entityData.set(COMBAT, v); }
+    public void setRemote(boolean v) { if (remote() != v) entityData.set(REMOTE, v); }
 
     public Player ownerPlayer() {
         UUID id = ownerUuid();
@@ -116,7 +131,8 @@ public class StandEntity extends Entity {
             discard();
             return;
         }
-        setPos(owner.getX(), owner.getY(), owner.getZ());
+        if (remote()) remoteTick(owner);
+        else setPos(owner.getX(), owner.getY(), owner.getZ());
         int ph = phase();
         if (ph == PHASE_APPEAR && phaseAge >= APPEAR_TICKS) setPhase(PHASE_NORMAL);
         if (ph == PHASE_DISAPPEAR && phaseAge >= APPEAR_TICKS) {
@@ -126,9 +142,38 @@ public class StandEntity extends Entity {
         if (action() != ACT_NONE && actionAge >= actionTicks()) entityData.set(ACTION, ACT_NONE);
     }
 
+    /** Voo livre: o Stand segue a mira do dono (ate o limite de distancia) e queima o que tocar. */
+    private void remoteTick(Player owner) {
+        double max = 20.0;
+        if (owner instanceof net.minecraft.server.level.ServerPlayer sp) max = com.jojomod.Stands.range(sp, 20.0) + 4.0 * sp.getData(com.jojomod.ModAttachments.JOJO).stat(2);
+        net.minecraft.world.phys.Vec3 aim = owner.pick(max, 1.0F, false).getLocation();
+        net.minecraft.world.phys.Vec3 away = aim.subtract(owner.position());
+        if (away.length() > max) aim = owner.position().add(away.normalize().scale(max));
+        net.minecraft.world.phys.Vec3 cur = position();
+        net.minecraft.world.phys.Vec3 delta = aim.subtract(cur);
+        double len = delta.length();
+        if (len > 0.3) {
+            net.minecraft.world.phys.Vec3 step = delta.scale(Math.min(len, 0.9) / len);
+            setPos(cur.x + step.x, cur.y + step.y, cur.z + step.z);
+            setYRot((float) (net.minecraft.util.Mth.atan2(-delta.x, delta.z) * 180.0 / Math.PI));
+        }
+        if (level() instanceof net.minecraft.server.level.ServerLevel lvl) {
+            lvl.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME, getX(), getY() + 1.0, getZ(), 4, 0.3, 0.5, 0.3, 0.02);
+            if (tickCount % 10 == 0 && owner instanceof net.minecraft.server.level.ServerPlayer sp) {
+                for (net.minecraft.world.entity.LivingEntity e : lvl.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                        getBoundingBox().inflate(2.5), x -> x != owner && x.isAlive())) {
+                    e.setRemainingFireTicks(100);
+                    com.jojomod.util.Combat.hit(sp, e, 3.0F);
+                }
+            }
+        }
+    }
+
     private void clientTick() {
         Player owner = ownerPlayer();
         if (owner == null) return;
+        cbPrev = cb;
+        cb += ((combat() ? 1F : 0F) - cb) * 0.25F;
         fPrev = f;
         sPrev = s;
         walkPhasePrev = walkPhase;
@@ -150,6 +195,11 @@ public class StandEntity extends Entity {
     }
 
     // ----- comportamento fisico: nenhum -----
+    @Override
+    public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+        return getBoundingBox().inflate(6.0);
+    }
+
     @Override public boolean isPickable() { return false; }
     @Override public boolean isPushable() { return false; }
     @Override public boolean shouldBeSaved() { return false; }

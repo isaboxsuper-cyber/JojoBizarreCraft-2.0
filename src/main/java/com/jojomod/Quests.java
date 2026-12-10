@@ -102,6 +102,7 @@ public final class Quests {
             d.hamonEnergy = 100;
             Awards.grant(p, "battle_tendency");
         }
+        Hotbar.add(d, "hamon." + AbilityList.HAMON[finished]);
         if (d.hamonStage >= QUESTS.length) Awards.grant(p, "steel_ball_run");
 
         p.level().playSound(null, z.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 1.0F, 1.2F);

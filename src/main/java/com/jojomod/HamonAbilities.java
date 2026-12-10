@@ -49,6 +49,7 @@ public final class HamonAbilities {
                 if (!has(p, d, 25) || !Cooldowns.ready(p, "hamon.overdrive", 20)) return;
                 pay(p, d, 25);
                 Combat.shout(p, "hamon.overdrive");
+                StandSounds.hamon(p);
                 boolean evil = Combat.isEvil(t);
                 Combat.hit(p, t, evil ? 16.0F : 7.0F);
                 if (evil) t.setRemainingFireTicks(120);
@@ -63,6 +64,7 @@ public final class HamonAbilities {
                 if (!has(p, d, 30) || !Cooldowns.ready(p, "hamon.zoom_punch", 80)) return;
                 pay(p, d, 30);
                 Combat.shout(p, "hamon.zoom_punch");
+                StandSounds.hamon(p);
                 Combat.line(p, ParticleTypes.ELECTRIC_SPARK, 9);
                 boolean evil = Combat.isEvil(t);
                 Combat.hit(p, t, evil ? 18.0F : 9.0F);
@@ -74,6 +76,7 @@ public final class HamonAbilities {
                 if (!has(p, d, 35) || !Cooldowns.ready(p, "hamon.turquoise", 160)) return;
                 pay(p, d, 35);
                 Combat.shout(p, "hamon.turquoise");
+                StandSounds.hamon(p);
                 p.heal(8.0F);
                 p.removeEffect(MobEffects.POISON);
                 p.removeEffect(MobEffects.WITHER);
@@ -91,6 +94,7 @@ public final class HamonAbilities {
                 if (!has(p, d, 40) || !Cooldowns.ready(p, "hamon.sendo_kick", 140)) return;
                 pay(p, d, 40);
                 Combat.shout(p, "hamon.sendo_kick");
+                StandSounds.hamon(p);
                 for (LivingEntity e : Combat.cone(p, 6, 0.6)) {
                     boolean evil = Combat.isEvil(e);
                     Combat.hit(p, e, evil ? 14.0F : 8.0F);
@@ -104,6 +108,7 @@ public final class HamonAbilities {
                 if (!has(p, d, 20) || !Cooldowns.ready(p, "hamon.water_walk", 200)) return;
                 pay(p, d, 20);
                 Combat.shout(p, "hamon.water_walk");
+                StandSounds.hamon(p);
                 WATER_WALK.put(p.getUUID(), Scheduler.now() + 600);
                 Combat.chat(p, "water_walk_on");
             }

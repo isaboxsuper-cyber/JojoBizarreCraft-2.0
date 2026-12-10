@@ -4,7 +4,7 @@ import com.jojomod.network.SyncPayload;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Lista de habilidades da Roda (cliente e servidor usam a mesma logica). */
+/** Todas as habilidades que o jogador possui (Stand, Hamon, Vampiro). */
 public final class AbilityList {
     public record Entry(String id, boolean unlocked, String kind) {}
 
@@ -13,14 +13,19 @@ public final class AbilityList {
 
     private AbilityList() {}
 
-    public static List<Entry> forState(SyncPayload s) {
+    public static boolean isStandAbility(String id) {
+        return !id.startsWith("hamon.") && !id.startsWith("vampire.");
+    }
+
+    public static List<Entry> all(SyncPayload s) {
         List<Entry> out = new ArrayList<>();
-        if (s.standActive() && Stands.exists(s.stand())) {
-            for (String slot : Stands.SLOTS) {
-                out.add(new Entry(s.stand() + "." + slot, Stands.unlocked(slot, s.unlocks()),
+        if (Stands.exists(s.stand())) {
+            for (String slot : Stands.activeSlots(s.stand())) {
+                out.add(new Entry(s.stand() + "." + slot, Stands.unlocked(s.stand(), slot, s.unlocks()),
                         slot.startsWith("c") ? "combat" : "qol"));
             }
-        } else if (s.vampire()) {
+        }
+        if (s.vampire()) {
             for (String v : VAMPIRE) out.add(new Entry("vampire." + v, true, "vampire"));
         } else if (s.hamon()) {
             for (int i = 0; i < HAMON.length; i++) {
@@ -28,5 +33,10 @@ public final class AbilityList {
             }
         }
         return out;
+    }
+
+    public static Entry find(List<Entry> list, String id) {
+        for (Entry e : list) if (e.id().equals(id)) return e;
+        return null;
     }
 }

@@ -1,0 +1,20 @@
+{
+  "star_platinum_summon": { "sounds": ["jojomod:star_platinum_summon"] },
+  "star_platinum_barrage": { "sounds": ["jojomod:star_platinum_barrage"] },
+  "star_platinum_time_stop": { "sounds": ["jojomod:star_platinum_time_stop"] },
+  "the_world_summon": { "sounds": ["jojomod:the_world_summon"] },
+  "the_world_time_stop": { "sounds": ["jojomod:the_world_time_stop"] },
+  "crazy_diamond_summon": { "sounds": ["jojomod:crazy_diamond_summon", "jojomod:crazy_diamond_summon_alt"] },
+  "crazy_diamond_barrage": { "sounds": ["jojomod:crazy_diamond_barrage"] },
+  "killer_queen_summon": { "sounds": ["jojomod:killer_queen_summon"] },
+  "killer_queen_barrage": { "sounds": ["jojomod:killer_queen_barrage"] },
+  "killer_queen_detonate": { "sounds": ["jojomod:killer_queen_detonate"] },
+  "gold_experience_summon": { "sounds": ["jojomod:gold_experience_summon"] },
+  "gold_experience_barrage": { "sounds": ["jojomod:gold_experience_barrage"] },
+  "gold_experience_ability": { "sounds": ["jojomod:gold_experience_ability"] },
+  "magicians_red_summon": { "sounds": ["jojomod:magicians_red_summon"] },
+  "magicians_red_attack": { "sounds": ["jojomod:magicians_red_attack"] },
+  "hamon_ability": { "sounds": ["jojomod:hamon_ability"] },
+  "aja_activate": { "sounds": ["jojomod:aja_activate"] },
+  "time_skip": { "sounds": ["jojomod:time_skip"] }
+}

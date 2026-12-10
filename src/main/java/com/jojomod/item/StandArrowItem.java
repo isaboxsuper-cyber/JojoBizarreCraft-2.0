@@ -57,6 +57,8 @@ public class StandArrowItem extends Item {
         d.standActive = false;
         d.standUnlocks = 0;
         d.stats = new ArrayList<>(List.of(0, 0, 0, 0, 0, 0));
+        com.jojomod.Hotbar.removeStand(d);
+        com.jojomod.Hotbar.add(d, id + ".c1");
         level.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 0.7F);
         Combat.chat(sp, "stand_awakened", Component.translatable("stand.jojomod." + id));
         Combat.chat(sp, "stand_help");

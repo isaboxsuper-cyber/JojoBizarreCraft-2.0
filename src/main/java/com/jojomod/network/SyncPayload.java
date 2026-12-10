@@ -9,10 +9,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** Estado do jogador enviado do servidor para o cliente (HUD, roda de habilidades, tela de status). */
+/** Estado do jogador enviado do servidor para o cliente. */
 public record SyncPayload(String stand, boolean standActive, int xp, int unlocks, List<Integer> stats,
                           boolean hamon, int hamonStage, int hamonProgress, int energy,
-                          boolean vampire, boolean aja, int blood, int sunscreenSec, boolean maskOn)
+                          boolean vampire, boolean aja, int blood, int sunscreenSec, boolean maskOn,
+                          List<String> hotbar, boolean combat, int breath, int maxBreath)
         implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<SyncPayload> TYPE =
@@ -22,7 +23,8 @@ public record SyncPayload(String stand, boolean standActive, int xp, int unlocks
             StreamCodec.of(SyncPayload::write, SyncPayload::read);
 
     public static final SyncPayload EMPTY = new SyncPayload("", false, 0, 0, List.of(0, 0, 0, 0, 0, 0),
-            false, 0, -1, 0, false, false, 20, 0, false);
+            false, 0, -1, 0, false, false, 20, 0, false,
+            List.of("", "", "", "", "", "", "", "", ""), false, 100, 100);
 
     private static void write(FriendlyByteBuf b, SyncPayload p) {
         b.writeUtf(p.stand);
@@ -39,6 +41,10 @@ public record SyncPayload(String stand, boolean standActive, int xp, int unlocks
         b.writeVarInt(p.blood);
         b.writeVarInt(p.sunscreenSec);
         b.writeBoolean(p.maskOn);
+        for (int i = 0; i < 9; i++) b.writeUtf(i < p.hotbar.size() ? p.hotbar.get(i) : "");
+        b.writeBoolean(p.combat);
+        b.writeVarInt(p.breath);
+        b.writeVarInt(p.maxBreath);
     }
 
     private static SyncPayload read(FriendlyByteBuf b) {
@@ -57,8 +63,13 @@ public record SyncPayload(String stand, boolean standActive, int xp, int unlocks
         int blood = b.readVarInt();
         int sun = b.readVarInt();
         boolean mask = b.readBoolean();
+        List<String> hotbar = new ArrayList<>();
+        for (int i = 0; i < 9; i++) hotbar.add(b.readUtf());
+        boolean combat = b.readBoolean();
+        int breath = b.readVarInt();
+        int maxBreath = b.readVarInt();
         return new SyncPayload(stand, active, xp, unlocks, stats, hamon, stage, progress, energy,
-                vampire, aja, blood, sun, mask);
+                vampire, aja, blood, sun, mask, hotbar, combat, breath, maxBreath);
     }
 
     @Override

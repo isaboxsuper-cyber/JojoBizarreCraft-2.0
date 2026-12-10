@@ -5,8 +5,11 @@ import com.jojomod.entity.StandEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -16,8 +19,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
-/** Renderiza o Stand a partir do .bbmodel, com animacoes feitas em codigo. */
+/** Renderiza o Stand a partir do .bbmodel (varias texturas), com animacoes feitas em codigo. */
 public class StandRenderer extends EntityRenderer<StandEntity> {
     private static final Map<String, BbModel> CACHE = new HashMap<>();
     private static final float DEG = (float) (Math.PI / 180.0);
@@ -32,15 +36,27 @@ public class StandRenderer extends EntityRenderer<StandEntity> {
         return CACHE.get(id);
     }
 
+    private static ResourceLocation tex(String id, int i) {
+        return ResourceLocation.fromNamespaceAndPath(JojoMod.MOD_ID, "textures/entity/stands/" + id + "_" + i + ".png");
+    }
+
     @Override
     public ResourceLocation getTextureLocation(StandEntity e) {
-        return ResourceLocation.fromNamespaceAndPath(JojoMod.MOD_ID, "textures/entity/stands/" + e.standId() + ".png");
+        return tex(e.standId(), 0);
+    }
+
+    @Override
+    public boolean shouldRender(StandEntity e, net.minecraft.client.renderer.culling.Frustum f, double x, double y, double z) {
+        return true;
     }
 
     // =================== POSE ===================
     private static final class Pose {
         final Map<String, float[]> rot = new HashMap<>();
-        float dist, lateral, yOff, alpha = 1F, scale = 1F;
+        float dist, lateral, yOff, alpha = 1F, scale = 1F, yawBlend;
+        boolean ghostArms = false;
+        float ghostTime = 0F;
+        boolean remote = false;
 
         float[] r(String k) { return rot.computeIfAbsent(k, x -> new float[3]); }
 
@@ -57,6 +73,11 @@ public class StandRenderer extends EntityRenderer<StandEntity> {
         }
     }
 
+    private static float smooth(float x) {
+        x = Mth.clamp(x, 0F, 1F);
+        return x * x * (3F - 2F * x);
+    }
+
     private static Pose compute(StandEntity e, Player owner, float pt) {
         Pose p = new Pose();
         float t = e.tickCount + pt;
@@ -65,72 +86,96 @@ public class StandRenderer extends EntityRenderer<StandEntity> {
         float s = Mth.lerp(pt, e.sPrev, e.s);
         float speed = Mth.sqrt(f * f + s * s);
         float moving = Mth.clamp(speed / 0.2F, 0F, 1.4F);
-        float fn = Mth.clamp(f / 0.22F, -1F, 1.5F);
+        float fn = Mth.clamp(f / 0.22F, -1F, 1.6F);
         float sn = Mth.clamp(s / 0.22F, -1F, 1F);
-        float phase = Mth.lerp(pt, e.walkPhasePrev, e.walkPhase);
-        float dir = f >= 0F ? 1F : -1F;
         boolean sprint = owner.isSprinting();
         boolean crouch = owner.isCrouching();
-        float idle = 1F - Mth.clamp(moving, 0F, 1F);
-        float sway = Mth.sin(t * 0.09F);
+        float cw = Mth.lerp(pt, e.cbPrev, e.cb);
+        float bob = Mth.sin(t * 0.12F);
+        float wave = Mth.sin(t * 0.15F);
 
-        float bodyYaw = Mth.rotLerp(pt, owner.yBodyRotO, owner.yBodyRot);
         float headYaw = Mth.rotLerp(pt, owner.yHeadRotO, owner.yHeadRot);
+        float bodyYaw = Mth.rotLerp(pt, owner.yBodyRotO, owner.yBodyRot);
         float pitch = Mth.lerp(pt, owner.xRotO, owner.getXRot());
-
-        // ----- pose base (flutuando / andando) -----
-        float waistX = -14F * fn - (crouch ? 20F : 0F) - (sprint ? 8F : 0F);
-        p.set("waist", waistX, 0F, -9F * sn);
         float headRel = Mth.clamp(Mth.wrapDegrees(bodyYaw - headYaw), -70F, 70F);
-        p.set("head", -pitch * 0.9F - waistX * 0.5F, headRel, 0F);
 
-        float legSwing = Mth.sin(phase) * 40F * moving * dir;
-        float trail = -22F * Mth.clamp(fn, -1F, 1F);
-        p.set("right_leg", legSwing + trail + (6F + sway * 3F) * idle, 0F, 2F);
-        p.set("left_leg", -legSwing + trail + (3F - sway * 3F) * idle, 0F, -2F);
+        // ----- postura base: FLUTUANDO (inclina como quem voa, pernas arrastando) -----
+        float lean = -10F - 40F * Mth.clamp(fn, 0F, 1.6F) + (fn < 0F ? 22F * -fn : 0F)
+                - (sprint ? 12F : 0F) - (crouch ? 10F : 0F);
+        p.set("waist", lean, 0F, -12F * sn);
+        p.set("head", -pitch * 0.9F - lean * 0.6F, headRel, 0F);
 
-        float armSwing = Mth.sin(phase) * 36F * moving * dir;
-        float armBack = sprint ? -32F : 0F;
-        float armOut = sprint ? 15F : 7F;
-        p.set("right_arm", -armSwing + armBack + sway * 3F, 0F, armOut);
-        p.set("left_arm", armSwing + armBack - sway * 3F, 0F, -armOut);
+        float trail = -(8F + 38F * Mth.clamp(moving, 0F, 1.3F));
+        p.set("right_leg", trail + wave * 4F, 0F, 3F);
+        p.set("left_leg", trail - wave * 4F, 0F, -3F);
+
+        float armBack = 14F - 55F * Mth.clamp(moving, 0F, 1.2F) - (sprint ? 15F : 0F);
+        p.set("right_arm", armBack + Mth.sin(t * 0.1F) * 4F, 0F, 9F);
+        p.set("left_arm", armBack - Mth.sin(t * 0.1F) * 4F, 0F, -9F);
 
         p.dist = -0.95F - Mth.clamp(f * 2.0F, -0.35F, 0.35F);
-        p.lateral = -Mth.clamp(s * 2.0F, -0.3F, 0.3F);
-        p.yOff = 0.10F + Mth.sin(t * 0.12F) * 0.035F - (crouch ? 0.22F : 0F);
-        float front = 0F;
+        p.lateral = 0.8F - Mth.clamp(s * 2.0F, -0.3F, 0.3F);
+        p.yOff = 0.35F + bob * 0.05F - (crouch ? 0.2F : 0F);
 
-        // ----- bate junto com o jogador -----
+        // ----- modo de combate: guarda levantada, mais perto -----
+        if (cw > 0.01F) {
+            p.mix("waist", -12F, 0F, 0F, cw);
+            p.mix("right_arm", 58F + bob * 3F, 18F, 5F, cw);
+            p.mix("left_arm", 58F - bob * 3F, -18F, -5F, cw);
+            p.mix("right_leg", -14F, 0F, 9F, cw);
+            p.mix("left_leg", -14F, 0F, -9F, cw);
+            p.dist = Mth.lerp(cw, p.dist, -0.2F);
+            p.lateral = Mth.lerp(cw, p.lateral, 0.6F);
+        }
+
+        float front = 0F;
+        float frontDist = 2.0F;
+        float frontUp = p.yOff;
+
+        // ----- bate junto com o jogador: o Stand vai bem para a frente -----
         float atk = owner.getAttackAnim(pt);
         if (atk > 0F) {
             float sw = Mth.sin(atk * Mth.PI);
             boolean right = (e.punchCounter & 1) == 0;
-            p.mix(right ? "right_arm" : "left_arm", 100F, right ? -8F : 8F, 0F, Mth.clamp(sw * 1.8F, 0F, 1F));
-            p.mix("waist", p.r("waist")[0] - 6F, right ? 16F : -16F, 0F, sw);
-            front = Math.max(front, 0.3F * sw);
+            p.mix(right ? "right_arm" : "left_arm", 105F, right ? -8F : 8F, 0F, smooth(sw * 2.2F));
+            p.mix("waist", -14F, right ? 18F : -18F, 0F, smooth(sw * 1.5F));
+            front = Math.max(front, smooth(sw * 2.4F));
         }
 
         // ----- acao (habilidades / bloqueio) -----
         int act = e.action();
         if (act != StandEntity.ACT_NONE) {
             float a = e.actionAge + pt;
-            float w = Mth.clamp(a / 3F, 0F, 1F) * Mth.clamp((e.actionTicks() - a) / 4F, 0F, 1F);
+            int total = e.actionTicks();
+            float w = Mth.clamp(a / 3F, 0F, 1F) * Mth.clamp((total - a) / 4F, 0F, 1F);
             switch (act) {
                 case StandEntity.ACT_BARRAGE -> {
                     float ph = a * 1.57F;
-                    float r = 88F * Math.max(0F, Mth.sin(ph));
-                    float l = 88F * Math.max(0F, Mth.sin(ph + Mth.PI));
-                    p.mix("right_arm", r, 0F, 3F, w);
-                    p.mix("left_arm", l, 0F, -3F, w);
-                    p.mix("waist", -12F, 12F * Mth.sin(ph), 0F, w);
+                    p.mix("right_arm", 92F * Math.max(0F, Mth.sin(ph)), 0F, 3F, w);
+                    p.mix("left_arm", 92F * Math.max(0F, Mth.sin(ph + Mth.PI)), 0F, -3F, w);
+                    p.mix("waist", -14F, 12F * Mth.sin(ph), 0F, w);
                     p.mix("head", p.r("head")[0] + 8F, p.r("head")[1], 0F, w);
                     front = Math.max(front, w);
+                    if (w > 0.25F) {
+                        p.ghostArms = true;
+                        p.ghostTime = a;
+                    }
+                }
+                case StandEntity.ACT_HEAVY -> {
+                    float armX = a < 5F ? Mth.lerp(a / 5F, 0F, -55F) : Mth.lerp(smooth((a - 5F) / 2.5F), -55F, 108F);
+                    float relax = smooth((a - 10F) / 4F);
+                    armX = Mth.lerp(relax, armX, 20F);
+                    float twist = a < 5F ? Mth.lerp(a / 5F, 0F, -22F) : Mth.lerp(smooth((a - 5F) / 2.5F), -22F, 24F);
+                    p.mix("right_arm", armX, -6F, 0F, 1F);
+                    p.mix("left_arm", 20F, -10F, -8F, 0.6F);
+                    p.mix("waist", -10F, twist * (1F - relax), 0F, 1F);
+                    front = Math.max(front, smooth(a / 4F) * (1F - relax * 0.6F));
                 }
                 case StandEntity.ACT_THRUST -> {
                     float ext = Mth.clamp(a / 4F, 0F, 1F);
                     p.mix("right_arm", 92F * ext, 0F, 0F, w);
                     p.mix("left_arm", -15F, 0F, -10F, w);
-                    p.mix("waist", -8F, 12F, 0F, w);
+                    p.mix("waist", -10F, 12F, 0F, w);
                     front = Math.max(front, w);
                 }
                 case StandEntity.ACT_SPREAD -> {
@@ -144,37 +189,61 @@ public class StandRenderer extends EntityRenderer<StandEntity> {
                     p.mix("right_arm", 88F, 0F, -8F, w);
                     p.mix("left_arm", 150F, 0F, -25F, w);
                     p.mix("waist", 6F, 0F, 0F, w);
-                    p.mix("head", -6F, 0F, 0F, w);
                     front = Math.max(front, w * 0.8F);
+                }
+                case StandEntity.ACT_TIMESTOP -> {
+                    // pose de Za Warudo: livre no ar, a frente do usuario, nao colado nele
+                    float wt = Mth.clamp(a / 6F, 0F, 1F) * Mth.clamp((total - a) / 6F, 0F, 1F);
+                    p.mix("right_arm", 92F, 0F, -6F, wt);
+                    p.mix("left_arm", 150F, 0F, -28F, wt);
+                    p.mix("waist", 8F, 0F, 0F, wt);
+                    p.mix("head", -8F, p.r("head")[1], 0F, wt);
+                    p.mix("right_leg", -6F, 0F, 6F, wt);
+                    p.mix("left_leg", -6F, 0F, -6F, wt);
+                    front = Math.max(front, wt);
+                    frontDist = 3.2F;
+                    frontUp = 0.6F + bob * 0.08F;
                 }
                 case StandEntity.ACT_GRAB -> {
                     p.mix("right_arm", 70F + 10F * Mth.sin(a * 0.8F), 0F, 10F, w);
                     p.mix("left_arm", -10F, 0F, -5F, w);
-                    front = Math.max(front, w * 0.5F);
+                    front = Math.max(front, w * 0.7F);
                 }
                 case StandEntity.ACT_BLOCK -> {
                     p.mix("right_arm", 82F, 38F, 0F, w);
                     p.mix("left_arm", 82F, -38F, 0F, w);
                     p.mix("waist", -8F, 0F, 0F, w);
-                    front = Math.max(front, w);
+                    front = Math.max(front, w * 0.8F);
                 }
                 default -> { }
             }
         }
-        p.dist = Mth.lerp(front, p.dist, 1.0F);
+        p.dist = Mth.lerp(front, p.dist, frontDist);
+        p.lateral = Mth.lerp(front, p.lateral, 0F);
+        p.yOff = Mth.lerp(front, p.yOff, frontUp);
+        p.yawBlend = front;
+
+        // ----- voo livre (Stand a distancia) -----
+        if (e.remote()) {
+            p.remote = true;
+            p.set("waist", -55F, 0F, 0F);
+            p.set("head", 35F, 0F, 0F);
+            p.set("right_arm", 60F, 0F, 8F);
+            p.set("left_arm", 60F, 0F, -8F);
+            p.set("right_leg", -30F + wave * 5F, 0F, 3F);
+            p.set("left_leg", -30F - wave * 5F, 0F, -3F);
+        }
 
         // ----- aparecer / sumir: sai de dentro do jogador, meio transparente -----
         int ph = e.phase();
         float pe = Mth.clamp((e.phaseAge + pt) / StandEntity.APPEAR_TICKS, 0F, 1F);
         float ka = ph == StandEntity.PHASE_APPEAR ? pe : ph == StandEntity.PHASE_DISAPPEAR ? 1F - pe : 1F;
-        float k = ka * ka * (3F - 2F * ka);
+        float k = smooth(ka);
         p.dist = Mth.lerp(k, 0.0F, p.dist);
         p.lateral = Mth.lerp(k, 0.0F, p.lateral);
         p.yOff = Mth.lerp(k, 0.15F, p.yOff);
         p.scale = Mth.lerp(k, 0.72F, 1F);
-        float aa = Mth.clamp((ka - 0.65F) / 0.35F, 0F, 1F);
-        aa = aa * aa * (3F - 2F * aa);
-        p.alpha = 0.35F + 0.65F * aa;
+        p.alpha = 0.35F + 0.65F * smooth((ka - 0.65F) / 0.35F);
         return p;
     }
 
@@ -186,67 +255,150 @@ public class StandRenderer extends EntityRenderer<StandEntity> {
         BbModel m = model(entity.standId());
         if (m == null) return;
 
+        Minecraft mc = Minecraft.getInstance();
+        boolean armsOnly = owner == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
+
         Pose pose = compute(entity, owner, pt);
 
         double ex = Mth.lerp((double) pt, entity.xo, entity.getX());
         double ey = Mth.lerp((double) pt, entity.yo, entity.getY());
         double ez = Mth.lerp((double) pt, entity.zo, entity.getZ());
-        double ox = Mth.lerp((double) pt, owner.xo, owner.getX());
-        double oy = Mth.lerp((double) pt, owner.yo, owner.getY());
-        double oz = Mth.lerp((double) pt, owner.zo, owner.getZ());
-
-        float bodyYaw = Mth.rotLerp(pt, owner.yBodyRotO, owner.yBodyRot);
-        double yr = bodyYaw * DEG;
-        double fx = -Math.sin(yr), fz = Math.cos(yr);
-        double rx = -Math.cos(yr), rz = -Math.sin(yr);
-        double wx = ox + fx * pose.dist + rx * pose.lateral;
-        double wy = oy + pose.yOff;
-        double wz = oz + fz * pose.dist + rz * pose.lateral;
+        double wx, wy, wz;
+        float yaw;
+        if (pose.remote) {
+            wx = ex; wy = ey + 0.1; wz = ez;
+            yaw = Mth.rotLerp(pt, entity.yRotO, entity.getYRot());
+        } else {
+            double ox = Mth.lerp((double) pt, owner.xo, owner.getX());
+            double oy = Mth.lerp((double) pt, owner.yo, owner.getY());
+            double oz = Mth.lerp((double) pt, owner.zo, owner.getZ());
+            float bodyYaw = Mth.rotLerp(pt, owner.yBodyRotO, owner.yBodyRot);
+            float headYaw = Mth.rotLerp(pt, owner.yHeadRotO, owner.yHeadRot);
+            yaw = bodyYaw + Mth.wrapDegrees(headYaw - bodyYaw) * pose.yawBlend;
+            double yr = yaw * DEG;
+            double fx = -Math.sin(yr), fz = Math.cos(yr);
+            double rx = -Math.cos(yr), rz = -Math.sin(yr);
+            wx = ox + fx * pose.dist + rx * pose.lateral;
+            wy = oy + pose.yOff;
+            wz = oz + fz * pose.dist + rz * pose.lateral;
+        }
 
         ps.pushPose();
         ps.translate(wx - ex, wy - ey, wz - ez);
-        ps.mulPose(Axis.YP.rotationDegrees(180F - bodyYaw));
+        ps.mulPose(Axis.YP.rotationDegrees(180F - yaw));
         float sc = MODEL_SCALE * pose.scale / 16F;
         ps.scale(sc, sc, sc);
 
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(getTextureLocation(entity)));
-        renderNode(m.root, ps, vc, pose, light);
+        Sink sink = new Sink(m.textureCount);
+        collectNode(m.root, ps, pose.rot, sink, pose.alpha, armsOnly);
+        if (pose.ghostArms) collectGhostArms(m, ps, pose, sink, armsOnly);
         ps.popPose();
+
+        for (int ti = 0; ti < sink.batches.length; ti++) {
+            List<float[]> b = sink.batches[ti];
+            if (b.isEmpty()) continue;
+            VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(tex(entity.standId(), ti)));
+            for (float[] v : b) {
+                vc.addVertex(v[0], v[1], v[2])
+                        .setColor(1F, 1F, 1F, v[8])
+                        .setUv(v[3], v[4])
+                        .setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setLight(light)
+                        .setNormal(v[5], v[6], v[7]);
+            }
+        }
+    }
+
+    // ---- coleta de quads ja transformados, agrupados por textura ----
+    private static final class Sink {
+        final List<float[]>[] batches;
+
+        @SuppressWarnings("unchecked")
+        Sink(int n) {
+            batches = new List[Math.max(1, n)];
+            for (int i = 0; i < batches.length; i++) batches[i] = new ArrayList<>();
+        }
     }
 
     private static Quaternionf rot(float x, float y, float z) {
         return new Quaternionf().rotationXYZ(x * DEG, y * DEG, z * DEG);
     }
 
-    private void renderNode(BbModel.Node n, PoseStack ps, VertexConsumer vc, Pose pose, int light) {
+    private void collectNode(BbModel.Node n, PoseStack ps, Map<String, float[]> anim, Sink sink, float alpha, boolean armsOnly) {
         ps.pushPose();
         ps.translate(n.ox, n.oy, n.oz);
-        float[] a = pose.rot.get(n.key);
+        float[] a = anim.get(n.key);
         if (a != null) ps.mulPose(rot(a[0], a[1], a[2]));
         if (n.rx != 0F || n.ry != 0F || n.rz != 0F) ps.mulPose(rot(n.rx, n.ry, n.rz));
         ps.translate(-n.ox, -n.oy, -n.oz);
 
-        for (BbModel.Element el : n.elements) renderElement(el, ps, vc, pose.alpha, light);
-        for (BbModel.Node c : n.children) renderNode(c, ps, vc, pose, light);
+        if (!armsOnly || n.key.endsWith("arm")) {
+            for (BbModel.Element el : n.elements) collectElement(el, ps, sink, alpha);
+        }
+        for (BbModel.Node c : n.children) collectNode(c, ps, anim, sink, alpha, armsOnly);
         ps.popPose();
     }
 
-    private void renderElement(BbModel.Element el, PoseStack ps, VertexConsumer vc, float alpha, int light) {
+    private void collectElement(BbModel.Element el, PoseStack ps, Sink sink, float alpha) {
         ps.pushPose();
         ps.translate(el.ox, el.oy, el.oz);
         if (el.rx != 0F || el.ry != 0F || el.rz != 0F) ps.mulPose(rot(el.rx, el.ry, el.rz));
         ps.translate(-el.ox, -el.oy, -el.oz);
         PoseStack.Pose last = ps.last();
+        Vector3f pos = new Vector3f();
+        Vector3f nor = new Vector3f();
         for (BbModel.Quad q : el.quads) {
+            int ti = Math.min(Math.max(q.tex, 0), sink.batches.length - 1);
+            last.normal().transform(q.nx, q.ny, q.nz, nor);
+            nor.normalize();
             for (int i = 0; i < 4; i++) {
-                vc.addVertex(last.pose(), q.x[i], q.y[i], q.z[i])
-                        .setColor(1F, 1F, 1F, alpha)
-                        .setUv(q.u[i], q.v[i])
-                        .setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setLight(light)
-                        .setNormal(last, q.nx, q.ny, q.nz);
+                last.pose().transformPosition(q.x[i], q.y[i], q.z[i], pos);
+                sink.batches[ti].add(new float[]{pos.x, pos.y, pos.z, q.u[i], q.v[i], nor.x, nor.y, nor.z, alpha});
             }
         }
         ps.popPose();
+    }
+
+    // ---- ORA ORA estilo anime: varios bracos aparecem e socam ao mesmo tempo ----
+    private static float rnd(int seed) {
+        int x = seed * 374761393 + 668265263;
+        x = (x ^ (x >>> 13)) * 1274126177;
+        x ^= x >>> 16;
+        return (x & 0xFFFF) / 65535F;
+    }
+
+    private void collectGhostArms(BbModel m, PoseStack ps, Pose pose, Sink sink, boolean armsOnly) {
+        BbModel.Node rightArm = find(m.root, "right_arm");
+        BbModel.Node leftArm = find(m.root, "left_arm");
+        if (rightArm == null || leftArm == null) return;
+
+        int count = 16;
+        int bucket = (int) (pose.ghostTime * 0.9F);
+        for (int i = 0; i < count; i++) {
+            int seed = i * 131 + bucket * 17;
+            boolean right = (i & 1) == 0;
+            float punch = Math.max(0F, Mth.sin(pose.ghostTime * 1.57F + i * 1.3F));
+            float tx = (rnd(seed) - 0.5F) * 38F;
+            float ty = (rnd(seed + 1) - 0.35F) * 24F;
+            float tz = -(5F + 20F * punch);
+
+            Map<String, float[]> tmp = new HashMap<>();
+            tmp.put(right ? "right_arm" : "left_arm",
+                    new float[]{95F + (rnd(seed + 2) - 0.5F) * 28F, (rnd(seed + 3) - 0.5F) * 44F, (rnd(seed + 4) - 0.5F) * 16F});
+
+            ps.pushPose();
+            ps.translate(tx, ty, tz);
+            collectNode(right ? rightArm : leftArm, ps, tmp, sink, pose.alpha * 0.6F, false);
+            ps.popPose();
+        }
+    }
+
+    private static BbModel.Node find(BbModel.Node n, String key) {
+        if (n.key.equals(key)) return n;
+        for (BbModel.Node c : n.children) {
+            BbModel.Node r = find(c, key);
+            if (r != null) return r;
+        }
+        return null;
     }
 }

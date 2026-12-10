@@ -70,6 +70,12 @@ public class PlayerEvents {
         }
 
         StandManager.tick(p, d);
+        if (t % 10 == 0) {
+            int maxB = Stands.maxBreath(d);
+            if (d.breath > maxB) d.breath = maxB;
+            else if (d.breath < maxB && !com.jojomod.util.TimeStop.active()) d.breath++;
+        }
+        if (d.combat && !(d.standActive || d.vampire || d.hamon)) d.combat = false;
 
         // ---- Hamon (somente na forma humana) ----
         if (d.hamon && !d.vampire) {

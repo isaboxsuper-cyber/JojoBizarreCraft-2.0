@@ -48,7 +48,7 @@ public class AjaStoneItem extends Item {
         if (!sp.isCreative()) stack.shrink(1);
         ServerLevel sl = (ServerLevel) level;
         sl.sendParticles(ParticleTypes.FLAME, sp.getX(), sp.getY() + 1, sp.getZ(), 40, 0.5, 0.8, 0.5, 0.1);
-        level.playSound(null, sp.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.5F, 0.5F);
+        level.playSound(null, sp.blockPosition(), com.jojomod.ModSounds.AJA_ACTIVATE.get(), SoundSource.PLAYERS, 1.5F, 1.0F);
         Combat.chat(sp, "aja_used");
         Awards.grant(sp, "red_stone");
         return InteractionResultHolder.consume(stack);

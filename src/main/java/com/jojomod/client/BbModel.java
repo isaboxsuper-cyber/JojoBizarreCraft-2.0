@@ -20,6 +20,7 @@ public final class BbModel {
     public static final class Quad {
         public final float[] x = new float[4], y = new float[4], z = new float[4], u = new float[4], v = new float[4];
         public float nx, ny, nz;
+        public int tex = 0;
     }
 
     public static final class Element {
@@ -37,6 +38,8 @@ public final class BbModel {
 
     public final Node root = new Node("root");
     private float texW = 64, texH = 64;
+    private final List<float[]> texSize = new ArrayList<>();
+    public int textureCount = 1;
     private final Map<String, JsonObject> elementsById = new HashMap<>();
     private final Map<String, JsonObject> groupsById = new HashMap<>();
 
@@ -59,6 +62,15 @@ public final class BbModel {
             texW = r.get("width").getAsFloat();
             texH = r.get("height").getAsFloat();
         }
+        if (o.has("textures")) {
+            for (JsonElement te : o.getAsJsonArray("textures")) {
+                JsonObject t = te.getAsJsonObject();
+                float w = t.has("uv_width") && !t.get("uv_width").isJsonNull() ? t.get("uv_width").getAsFloat() : texW;
+                float h = t.has("uv_height") && !t.get("uv_height").isJsonNull() ? t.get("uv_height").getAsFloat() : texH;
+                texSize.add(new float[]{w, h});
+            }
+            textureCount = Math.max(1, texSize.size());
+        }
         for (JsonElement e : o.getAsJsonArray("elements")) {
             JsonObject eo = e.getAsJsonObject();
             elementsById.put(eo.get("uuid").getAsString(), eo);
@@ -70,6 +82,9 @@ public final class BbModel {
         }
         walk(root, o.getAsJsonArray("outliner"));
     }
+
+    private float uvW(int tex) { return tex >= 0 && tex < texSize.size() ? texSize.get(tex)[0] : texW; }
+    private float uvH(int tex) { return tex >= 0 && tex < texSize.size() ? texSize.get(tex)[1] : texH; }
 
     private static String keyOf(String name) {
         return name.toLowerCase().replace(' ', '_');
@@ -136,10 +151,12 @@ public final class BbModel {
             JsonObject f = faces.getAsJsonObject(name);
             if (!f.has("texture") || f.get("texture").isJsonNull() || !f.has("uv")) continue;
             JsonArray uv = f.getAsJsonArray("uv");
-            float u1 = uv.get(0).getAsFloat() / texW, v1 = uv.get(1).getAsFloat() / texH;
-            float u2 = uv.get(2).getAsFloat() / texW, v2 = uv.get(3).getAsFloat() / texH;
+            int ti = f.get("texture").getAsInt();
+            float u1 = uv.get(0).getAsFloat() / uvW(ti), v1 = uv.get(1).getAsFloat() / uvH(ti);
+            float u2 = uv.get(2).getAsFloat() / uvW(ti), v2 = uv.get(3).getAsFloat() / uvH(ti);
 
             Quad q = new Quad();
+            q.tex = ti;
             // cantos: superior-esquerdo, inferior-esquerdo, inferior-direito, superior-direito (visto de fora)
             switch (name) {
                 case "north" -> { set(q, 0, x1, y1, z0); set(q, 1, x1, y0, z0); set(q, 2, x0, y0, z0); set(q, 3, x0, y1, z0); q.nz = -1; }
@@ -175,6 +192,8 @@ public final class BbModel {
             if (n < 3) continue;
 
             Quad q = new Quad();
+            int ti = f.get("texture").getAsInt();
+            q.tex = ti;
             for (int i = 0; i < 4; i++) {
                 String k = keys.get(Math.min(i, n - 1)).getAsString();
                 JsonArray p = verts.getAsJsonArray(k);
@@ -182,8 +201,8 @@ public final class BbModel {
                 q.x[i] = el.ox + p.get(0).getAsFloat();
                 q.y[i] = el.oy + p.get(1).getAsFloat();
                 q.z[i] = el.oz + p.get(2).getAsFloat();
-                q.u[i] = uv.get(0).getAsFloat() / texW;
-                q.v[i] = uv.get(1).getAsFloat() / texH;
+                q.u[i] = uv.get(0).getAsFloat() / uvW(ti);
+                q.v[i] = uv.get(1).getAsFloat() / uvH(ti);
             }
             // normal pelo produto vetorial
             float ax = q.x[1] - q.x[0], ay = q.y[1] - q.y[0], az = q.z[1] - q.z[0];

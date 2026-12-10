@@ -20,7 +20,7 @@ public final class StandPassives {
     private StandPassives() {}
 
     private static boolean p2(JojoData d) {
-        return Stands.unlocked("p2", d.standUnlocks);
+        return Stands.unlocked(d.stand, "p2", d.standUnlocks);
     }
 
     private static void eff(ServerPlayer p, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> e, int amp) {

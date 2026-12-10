@@ -32,6 +32,8 @@ public class RokakakaItem extends Item {
                 d.stand = "";
                 d.standActive = false;
                 d.standUnlocks = 0;
+                d.combat = false;
+                com.jojomod.Hotbar.removeStand(d);
                 d.stats = new ArrayList<>(List.of(0, 0, 0, 0, 0, 0));
                 Combat.chat(sp, "rokakaka_used");
                 Awards.grant(sp, "golden_wind");

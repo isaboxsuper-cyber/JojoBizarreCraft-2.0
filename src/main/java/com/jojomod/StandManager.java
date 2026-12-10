@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 public final class StandManager {
     private static final Map<UUID, StandEntity> ACTIVE = new HashMap<>();
     /** Stands que ja possuem modelo 3D (os outros continuam so com particulas). */
-    public static final Set<String> HAS_MODEL = Set.of("star_platinum");
+    public static final Set<String> HAS_MODEL = Set.of("star_platinum", "the_world", "crazy_diamond", "killer_queen", "gold_experience", "magicians_red");
 
     private StandManager() {}
 
@@ -46,7 +46,9 @@ public final class StandManager {
             } else if (e.phase() == StandEntity.PHASE_DISAPPEAR) {
                 e.setPhase(StandEntity.PHASE_APPEAR);
             }
+            if (e != null) e.setCombat(d.combat);
         } else if (e != null && e.phase() != StandEntity.PHASE_DISAPPEAR) {
+            e.setRemote(false);
             e.setPhase(StandEntity.PHASE_DISAPPEAR);
         }
     }
@@ -56,19 +58,56 @@ public final class StandManager {
         if (e != null && !e.isRemoved() && e.phase() != StandEntity.PHASE_DISAPPEAR) e.play(action, ticks);
     }
 
-    /** Escolhe a animacao conforme o slot da habilidade (c1..c5, q1, q2). */
-    public static void playForAbility(ServerPlayer p, String abilityKey) {
-        String slot = abilityKey.substring(abilityKey.indexOf('.') + 1);
-        switch (slot) {
-            case "c1" -> play(p, StandEntity.ACT_BARRAGE, 34);
-            case "c2" -> play(p, StandEntity.ACT_THRUST, 14);
-            case "c3" -> play(p, StandEntity.ACT_SPREAD, 20);
-            case "c4" -> play(p, StandEntity.ACT_POSE, 34);
-            case "c5" -> play(p, StandEntity.ACT_BARRAGE, 72);
-            case "q1" -> play(p, StandEntity.ACT_POSE, 16);
-            case "q2" -> play(p, StandEntity.ACT_GRAB, 14);
-            default -> { }
+    public static boolean isAttacking(ServerPlayer p) {
+        StandEntity e = ACTIVE.get(p.getUUID());
+        if (e == null || e.isRemoved()) return false;
+        int a = e.action();
+        return a == StandEntity.ACT_BARRAGE || a == StandEntity.ACT_HEAVY || a == StandEntity.ACT_THRUST;
+    }
+
+    public static boolean toggleRemote(ServerPlayer p) {
+        StandEntity e = ACTIVE.get(p.getUUID());
+        if (e == null || e.isRemoved()) return false;
+        boolean now = !e.remote();
+        e.setRemote(now);
+        if (!now) {
+            e.setPos(p.getX(), p.getY(), p.getZ());
+            e.setPhase(StandEntity.PHASE_APPEAR);
         }
+        return now;
+    }
+
+    private static final Map<String, int[]> ANIM = new HashMap<>();
+    private static void a(String key, int action, int ticks) { ANIM.put(key, new int[]{action, ticks}); }
+    static {
+        a("star_platinum.c1", StandEntity.ACT_BARRAGE, 66);  a("star_platinum.c2", StandEntity.ACT_HEAVY, 14);
+        a("star_platinum.c3", StandEntity.ACT_THRUST, 14);   a("star_platinum.c4", StandEntity.ACT_GRAB, 16);
+        a("star_platinum.c5", StandEntity.ACT_SPREAD, 20);   a("star_platinum.c6", StandEntity.ACT_TIMESTOP, 100);
+        a("star_platinum.q2", StandEntity.ACT_GRAB, 14);
+        a("the_world.c1", StandEntity.ACT_BARRAGE, 46);      a("the_world.c2", StandEntity.ACT_HEAVY, 14);
+        a("the_world.c3", StandEntity.ACT_THRUST, 14);       a("the_world.c4", StandEntity.ACT_GRAB, 16);
+        a("the_world.c5", StandEntity.ACT_POSE, 22);         a("the_world.c6", StandEntity.ACT_TIMESTOP, 160);
+        a("crazy_diamond.c1", StandEntity.ACT_BARRAGE, 56);  a("crazy_diamond.c2", StandEntity.ACT_HEAVY, 14);
+        a("crazy_diamond.c3", StandEntity.ACT_SPREAD, 20);   a("crazy_diamond.q1", StandEntity.ACT_GRAB, 14);
+        a("killer_queen.c1", StandEntity.ACT_THRUST, 10);    a("killer_queen.c2", StandEntity.ACT_BARRAGE, 30);
+        a("killer_queen.c5", StandEntity.ACT_SPREAD, 30);    a("killer_queen.c6", StandEntity.ACT_POSE, 40);
+        a("gold_experience.c1", StandEntity.ACT_BARRAGE, 34); a("gold_experience.c2", StandEntity.ACT_HEAVY, 14);
+        a("gold_experience.c5", StandEntity.ACT_SPREAD, 20); a("gold_experience.c6", StandEntity.ACT_HEAVY, 16);
+        a("gold_experience.q2", StandEntity.ACT_GRAB, 14);
+        a("magicians_red.c2", StandEntity.ACT_SPREAD, 20);   a("magicians_red.c5", StandEntity.ACT_SPREAD, 26);
+        a("magicians_red.c6", StandEntity.ACT_POSE, 14);
+    }
+
+    /** Escolhe a animacao conforme a habilidade usada. */
+    public static void playForAbility(ServerPlayer p, String abilityKey) {
+        int[] an = ANIM.get(abilityKey);
+        if (an != null) {
+            play(p, an[0], an[1]);
+            return;
+        }
+        String slot = abilityKey.substring(abilityKey.indexOf('.') + 1);
+        if (slot.startsWith("c")) play(p, StandEntity.ACT_THRUST, 14);
+        else play(p, StandEntity.ACT_POSE, 14);
     }
 
     public static void remove(ServerPlayer p) {
