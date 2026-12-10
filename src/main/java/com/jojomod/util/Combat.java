@@ -119,8 +119,7 @@ public final class Combat {
         Vec3 center = p.getEyePosition().add(p.getLookAngle().scale(forward));
         return p.level().getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(center, center).inflate(radius + 1.0),
                 e -> e != p && e.isAlive() && !e.isSpectator()
-                        && e.getBoundingBox().getCenter().distanceToSqr(center) <= radius * radius
-                        && !(e instanceof com.jojomod.entity.StandEntity));
+                        && e.getBoundingBox().getCenter().distanceToSqr(center) <= radius * radius);
     }
 
     /** Rajada de socos (ORA ORA / MUDA MUDA): todos os punhos acertam o que estiver na frente do Stand. */
