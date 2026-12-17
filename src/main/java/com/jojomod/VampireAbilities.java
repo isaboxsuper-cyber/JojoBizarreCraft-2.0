@@ -41,7 +41,7 @@ public final class VampireAbilities {
             case "drain" -> {
                 LivingEntity t = Combat.target(p, 4);
                 if (t == null) { Combat.msg(p, "no_victim"); return; }
-                if (!Cooldowns.ready(p, "vampire.drain", 120)) return;
+                if (!Cooldowns.ready(p, "vampire.drain", 40)) return;
                 Combat.shout(p, "vampire.drain");
                 Combat.hit(p, t, 6.0F);
                 int gain = t instanceof ServerPlayer ? 8 : t instanceof AbstractVillager ? 6 : 4;

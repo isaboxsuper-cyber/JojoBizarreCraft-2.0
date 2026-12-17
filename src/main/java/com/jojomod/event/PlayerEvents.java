@@ -106,9 +106,18 @@ public class PlayerEvents {
 
     private static void vampireTick(ServerPlayer p, JojoData d, ServerLevel lvl, int t) {
         if (t % 20 == 0) {
-            // Sem fome: o sangue substitui a comida
-            p.getFoodData().setFoodLevel(20);
-            p.getFoodData().setSaturation(5.0F);
+            // Sol: queima mesmo de capacete; so a Pedra de Aja ou o protetor solar protegem
+            boolean burning = Config.VAMPIRES_BURN.get() && !d.aja && d.sunscreen <= 0 && Combat.exposedToSun(p);
+
+            // Sem fome: o sangue substitui a comida.
+            // Ao sol a fome cai para 17 para a regeneracao natural nao anular o dano do fogo.
+            if (burning) {
+                p.getFoodData().setFoodLevel(17);
+                p.getFoodData().setSaturation(0.0F);
+            } else {
+                p.getFoodData().setFoodLevel(20);
+                p.getFoodData().setSaturation(5.0F);
+            }
 
             if (d.blood >= 6) {
                 p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 60, 1, true, false));
@@ -116,14 +125,19 @@ public class PlayerEvents {
                 p.addEffect(new MobEffectInstance(MobEffects.JUMP, 60, 1, true, false));
                 p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 0, true, false));
             } else {
-                p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, d.blood == 0 ? 1 : 0, true, false));
+                // Sangue baixo: perde os bonus e fica lento (sem Fraqueza, que zerava o dano dos punhos)
+                p.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 60, 0, true, false));
                 if (d.blood == 0) p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 0, true, false));
             }
             p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 260, 0, true, false));
 
-            // Sol: queima mesmo de capacete; so a Pedra de Aja ou o protetor solar protegem
-            if (Config.VAMPIRES_BURN.get() && !d.aja && d.sunscreen <= 0 && Combat.exposedToSun(p)) {
+            if (burning) {
                 p.setRemainingFireTicks(Math.max(p.getRemainingFireTicks(), 100));
+                float sun = Config.SUN_DAMAGE.get().floatValue();
+                if (sun > 0.0F && !p.isCreative()) {
+                    p.invulnerableTime = 0;
+                    p.hurt(p.damageSources().onFire(), sun);
+                }
                 Combat.msg(p, "sun_burn");
             }
         }

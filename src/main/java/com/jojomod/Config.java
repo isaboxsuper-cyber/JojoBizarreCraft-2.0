@@ -13,5 +13,9 @@ public class Config {
             .comment("Vampiros queimam ao sol. / Vampires burn in sunlight.")
             .define("vampiresBurnInSunlight", true);
 
+    public static final ModConfigSpec.DoubleValue SUN_DAMAGE = B
+            .comment("Dano por segundo que o vampiro leva ao sol (alem do fogo). / Extra damage per second vampires take in sunlight.")
+            .defineInRange("sunDamagePerSecond", 2.0D, 0.0D, 20.0D);
+
     public static final ModConfigSpec SPEC = B.build();
 }

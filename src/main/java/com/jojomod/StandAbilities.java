@@ -616,7 +616,7 @@ public final class StandAbilities {
             }
             if (!ready(p, key, 20)) return;
             BOMBS.remove(p.getUUID());
-            StandSounds.play(p, ModSounds.KILLER_QUEEN_DETONATE, 1.5F);
+            StandSounds.play(p, ModSounds.KILLER_QUEEN_DETONATE, 1.0F);
             for (UUID id : set) {
                 Entity e = lvl.getEntity(id);
                 if (e != null && e.isAlive()) {

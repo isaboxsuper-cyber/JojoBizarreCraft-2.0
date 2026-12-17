@@ -102,18 +102,24 @@ public class ClientGameBus {
         if (VanillaGuiLayers.HOTBAR.equals(event.getName()) && s.combat()) {
             event.setCanceled(true);
             renderAbilityHotbar(g, mc.font, s);
+            renderBreathBar(g);
         }
     }
 
     @SubscribeEvent
     public static void onLayerPost(RenderGuiLayerEvent.Post event) {
         if (!VanillaGuiLayers.HOTBAR.equals(event.getName())) return;
+        // No modo de combate a hotbar normal e cancelada (e este evento nao dispara); a barra sai no Pre.
+        if (ClientState.sync.combat()) return;
+        renderBreathBar(event.getGuiGraphics());
+    }
+
+    /** Barra de "respiracao" do tempo parado (Star Platinum / The World). */
+    static void renderBreathBar(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         SyncPayload s = ClientState.sync;
         if (mc.player == null || !s.standActive()) return;
         if (!(s.stand().equals("star_platinum") || s.stand().equals("the_world"))) return;
-        // barra de "respiracao" do tempo parado
-        GuiGraphics g = event.getGuiGraphics();
         int w = 182;
         int x = g.guiWidth() / 2 - 91;
         int y = g.guiHeight() - 58;

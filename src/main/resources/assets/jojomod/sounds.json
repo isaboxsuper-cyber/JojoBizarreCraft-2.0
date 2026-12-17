@@ -1,20 +1,150 @@
 {
-  "star_platinum_summon": { "sounds": ["jojomod:star_platinum_summon"] },
-  "star_platinum_barrage": { "sounds": ["jojomod:star_platinum_barrage"] },
-  "star_platinum_time_stop": { "sounds": ["jojomod:star_platinum_time_stop"] },
-  "the_world_summon": { "sounds": ["jojomod:the_world_summon"] },
-  "the_world_time_stop": { "sounds": ["jojomod:the_world_time_stop"] },
-  "crazy_diamond_summon": { "sounds": ["jojomod:crazy_diamond_summon", "jojomod:crazy_diamond_summon_alt"] },
-  "crazy_diamond_barrage": { "sounds": ["jojomod:crazy_diamond_barrage"] },
-  "killer_queen_summon": { "sounds": ["jojomod:killer_queen_summon"] },
-  "killer_queen_barrage": { "sounds": ["jojomod:killer_queen_barrage"] },
-  "killer_queen_detonate": { "sounds": ["jojomod:killer_queen_detonate"] },
-  "gold_experience_summon": { "sounds": ["jojomod:gold_experience_summon"] },
-  "gold_experience_barrage": { "sounds": ["jojomod:gold_experience_barrage"] },
-  "gold_experience_ability": { "sounds": ["jojomod:gold_experience_ability"] },
-  "magicians_red_summon": { "sounds": ["jojomod:magicians_red_summon"] },
-  "magicians_red_attack": { "sounds": ["jojomod:magicians_red_attack"] },
-  "hamon_ability": { "sounds": ["jojomod:hamon_ability"] },
-  "aja_activate": { "sounds": ["jojomod:aja_activate"] },
-  "time_skip": { "sounds": ["jojomod:time_skip"] }
+  "star_platinum_summon": {
+    "sounds": [
+      {
+        "name": "jojomod:star_platinum_summon",
+        "volume": 0.89
+      }
+    ]
+  },
+  "star_platinum_barrage": {
+    "sounds": [
+      {
+        "name": "jojomod:star_platinum_barrage",
+        "volume": 0.85
+      }
+    ]
+  },
+  "star_platinum_time_stop": {
+    "sounds": [
+      {
+        "name": "jojomod:star_platinum_time_stop",
+        "volume": 0.89
+      }
+    ]
+  },
+  "the_world_summon": {
+    "sounds": [
+      {
+        "name": "jojomod:the_world_summon",
+        "volume": 0.9
+      }
+    ]
+  },
+  "the_world_time_stop": {
+    "sounds": [
+      {
+        "name": "jojomod:the_world_time_stop",
+        "volume": 0.91
+      }
+    ]
+  },
+  "crazy_diamond_summon": {
+    "sounds": [
+      {
+        "name": "jojomod:crazy_diamond_summon",
+        "volume": 0.84
+      },
+      {
+        "name": "jojomod:crazy_diamond_summon_alt",
+        "volume": 0.88
+      }
+    ]
+  },
+  "crazy_diamond_barrage": {
+    "sounds": [
+      {
+        "name": "jojomod:crazy_diamond_barrage",
+        "volume": 0.88
+      }
+    ]
+  },
+  "killer_queen_summon": {
+    "sounds": [
+      {
+        "name": "jojomod:killer_queen_summon",
+        "volume": 0.84
+      }
+    ]
+  },
+  "killer_queen_barrage": {
+    "sounds": [
+      {
+        "name": "jojomod:killer_queen_barrage",
+        "volume": 0.87
+      }
+    ]
+  },
+  "killer_queen_detonate": {
+    "sounds": [
+      {
+        "name": "jojomod:killer_queen_detonate",
+        "volume": 0.79
+      }
+    ]
+  },
+  "gold_experience_summon": {
+    "sounds": [
+      {
+        "name": "jojomod:gold_experience_summon",
+        "volume": 0.84
+      }
+    ]
+  },
+  "gold_experience_barrage": {
+    "sounds": [
+      {
+        "name": "jojomod:gold_experience_barrage",
+        "volume": 0.87
+      }
+    ]
+  },
+  "gold_experience_ability": {
+    "sounds": [
+      {
+        "name": "jojomod:gold_experience_ability",
+        "volume": 1.0
+      }
+    ]
+  },
+  "magicians_red_summon": {
+    "sounds": [
+      {
+        "name": "jojomod:magicians_red_summon",
+        "volume": 0.9
+      }
+    ]
+  },
+  "magicians_red_attack": {
+    "sounds": [
+      {
+        "name": "jojomod:magicians_red_attack",
+        "volume": 0.94
+      }
+    ]
+  },
+  "hamon_ability": {
+    "sounds": [
+      {
+        "name": "jojomod:hamon_ability",
+        "volume": 0.94
+      }
+    ]
+  },
+  "aja_activate": {
+    "sounds": [
+      {
+        "name": "jojomod:aja_activate",
+        "volume": 0.87
+      }
+    ]
+  },
+  "time_skip": {
+    "sounds": [
+      {
+        "name": "jojomod:time_skip",
+        "volume": 0.84
+      }
+    ]
+  }
 }
