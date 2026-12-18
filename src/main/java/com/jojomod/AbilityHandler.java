@@ -12,8 +12,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 
-/** Recebe as acoes do cliente (0 stand, 1 usar habilidade, 2 vampiro, 3 arvore, 4 hotbar, 5 modo de combate). */
+/** Recebe as acoes do cliente (0 stand, 1 usar habilidade, 2 vampiro, 3 arvore, 4 hotbar, 5 modo de combate, 6 arvore do vampiro). */
 public final class AbilityHandler {
     private AbilityHandler() {}
 
@@ -25,6 +26,7 @@ public final class AbilityHandler {
             case 3 -> Stands.buy(p, arg);
             case 4 -> setHotbar(p, arg);
             case 5 -> toggleCombat(p);
+            case 6 -> VampireTree.buy(p, arg);
             default -> { }
         }
     }
@@ -86,10 +88,17 @@ public final class AbilityHandler {
             Combat.msg(p, "need_mask");
             return;
         }
+        ItemStack maskStack = p.getItemBySlot(EquipmentSlot.HEAD);
+        if (!p.isCreative() && com.jojomod.item.BloodItems.state(maskStack) != com.jojomod.item.BloodItems.BLOOD) {
+            Combat.msg(p, "need_blood_mask");
+            return;
+        }
+        // o sangue da mascara e consumido na transformacao (a mascara volta ao normal, ou Aja se ja tiver a pedra)
+        com.jojomod.item.BloodItems.setState(maskStack, d.aja ? com.jojomod.item.BloodItems.AJA : com.jojomod.item.BloodItems.NORMAL);
         if (p.getHealth() > 5.0F) p.hurt(p.damageSources().generic(), 4.0F);
         d.vampire = true;
         d.blood = 20;
-        for (String v : AbilityList.VAMPIRE) Hotbar.add(d, "vampire." + v);
+        for (VampireTree.Node n : VampireTree.NODES) if (n.start()) Hotbar.add(d, "vampire." + n.id());
         ServerLevel lvl = (ServerLevel) p.level();
         lvl.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getY() + 1.0, p.getZ(), 40, 0.5, 0.8, 0.5, 0.05);
         lvl.sendParticles(ParticleTypes.DAMAGE_INDICATOR, p.getX(), p.getY() + 1.5, p.getZ(), 15, 0.3, 0.3, 0.3, 0.1);

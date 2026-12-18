@@ -45,6 +45,7 @@ public class AjaStoneItem extends Item {
         }
 
         d.aja = true;
+        com.jojomod.item.BloodItems.setState(sp.getItemBySlot(EquipmentSlot.HEAD), com.jojomod.item.BloodItems.AJA);
         if (!sp.isCreative()) stack.shrink(1);
         ServerLevel sl = (ServerLevel) level;
         sl.sendParticles(ParticleTypes.FLAME, sp.getX(), sp.getY() + 1, sp.getZ(), 40, 0.5, 0.8, 0.5, 0.1);

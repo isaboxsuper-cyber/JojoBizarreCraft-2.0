@@ -18,6 +18,8 @@ public class ModTabs {
                     .displayItems((params, output) -> {
                         output.accept(ModItems.STAND_ARROW.get());
                         output.accept(ModItems.STONE_MASK.get());
+                        output.accept(ModItems.VAMPIRE_KNIFE.get());
+                        output.accept(ModItems.BLOOD_VIAL.get());
                         output.accept(ModItems.RED_STONE_OF_AJA.get());
                         output.accept(ModItems.SUNSCREEN.get());
                         output.accept(ModItems.ROKAKAKA.get());

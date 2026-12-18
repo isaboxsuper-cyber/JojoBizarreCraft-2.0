@@ -4,7 +4,9 @@ import com.jojomod.Config;
 import com.jojomod.HamonAbilities;
 import com.jojomod.JojoMod;
 import com.jojomod.ModAttachments;
+import com.jojomod.ModEffects;
 import com.jojomod.ModItems;
+import com.jojomod.VampireTree;
 import com.jojomod.Quests;
 import com.jojomod.StandAbilities;
 import com.jojomod.StandManager;
@@ -19,6 +21,8 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -49,7 +53,9 @@ public class PlayerEvents {
         ServerLevel lvl = (ServerLevel) p.level();
         int t = p.tickCount;
 
-        if (d.sunscreen > 0) d.sunscreen--;
+        // O efeito "Protecao contra o Sol" e a fonte da verdade (leite/comandos o removem); d.sunscreen so espelha a duracao.
+        MobEffectInstance sunFx = p.getEffect(ModEffects.SUN_PROTECTION);
+        d.sunscreen = sunFx == null ? 0 : sunFx.getDuration();
 
         // ---- Stand ----
         boolean out = d.standActive && Stands.exists(d.stand);
@@ -107,7 +113,7 @@ public class PlayerEvents {
     private static void vampireTick(ServerPlayer p, JojoData d, ServerLevel lvl, int t) {
         if (t % 20 == 0) {
             // Sol: queima mesmo de capacete; so a Pedra de Aja ou o protetor solar protegem
-            boolean burning = Config.VAMPIRES_BURN.get() && !d.aja && d.sunscreen <= 0 && Combat.exposedToSun(p);
+            boolean burning = Config.VAMPIRES_BURN.get() && !d.aja && !p.hasEffect(ModEffects.SUN_PROTECTION) && Combat.exposedToSun(p);
 
             // Sem fome: o sangue substitui a comida.
             // Ao sol a fome cai para 17 para a regeneracao natural nao anular o dano do fogo.
@@ -130,6 +136,12 @@ public class PlayerEvents {
                 if (d.blood == 0) p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 0, true, false));
             }
             p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 260, 0, true, false));
+            // Pedra de Aja: Forca I + Resistencia I (sangue baixo) ou somados aos bonus do vampiro
+            if (d.aja) {
+                boolean full = d.blood >= 6; // soma por cima dos bonus de vampiro: Forca III / Resistencia II
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 60, full ? 2 : 0, true, false));
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, full ? 1 : 0, true, false));
+            }
 
             if (burning) {
                 p.setRemainingFireTicks(Math.max(p.getRemainingFireTicks(), 100));
@@ -158,6 +170,23 @@ public class PlayerEvents {
             if (vd.standActive && Stands.exists(vd.stand)) {
                 StandPassives.onIncoming(event, vp, vd);
                 if (event.isCanceled()) return;
+            }
+            // Cabeca Sobrevivente (passiva do vampiro): um golpe fatal deixa meio coracao
+            if (vd.vampire && VampireTree.unlocked(vd.vampUnlocks, "survive") && vd.blood >= 6
+                    && !src.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                    && event.getAmount() >= vp.getHealth()
+                    && com.jojomod.util.Cooldowns.ready(vp, "vampire.survive", 6000)) {
+                event.setCanceled(true);
+                vd.blood -= 6;
+                vp.setHealth(1.0F);
+                vp.invulnerableTime = 60;
+                vp.clearFire();
+                ServerLevel sl = (ServerLevel) vp.level();
+                sl.sendParticles(ParticleTypes.SOUL, vp.getX(), vp.getY() + 1.0, vp.getZ(), 40, 0.4, 0.8, 0.4, 0.08);
+                sl.playSound(null, vp.blockPosition(), SoundEvents.WITHER_BREAK_BLOCK, SoundSource.PLAYERS, 0.8F, 1.5F);
+                vp.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 2, false, true));
+                Combat.msg(vp, "survive_used");
+                return;
             }
         }
 
@@ -201,6 +230,14 @@ public class PlayerEvents {
             if (kd.standActive && Stands.exists(kd.stand)) {
                 Stands.addXp(killer, 4 + (int) (victim.getMaxHealth() / 5.0F));
             }
+            net.minecraft.world.item.ItemStack held = killer.getMainHandItem();
+            if (held.is(ModItems.VAMPIRE_KNIFE.get()) && event.getSource().getDirectEntity() == killer
+                    && !(victim instanceof net.minecraft.world.entity.decoration.ArmorStand)
+                    && com.jojomod.item.BloodItems.state(held) == com.jojomod.item.BloodItems.NORMAL) {
+                com.jojomod.item.BloodItems.setState(held, com.jojomod.item.BloodItems.BLOOD);
+                Combat.msg(killer, "knife_bloodied");
+            }
+            if (kd.vampire) VampireTree.addXp(killer, VampireTree.xpFor(victim));
             if (victim.getType().is(EntityTypeTags.UNDEAD) || Combat.isEvil(victim)) Quests.onKill(killer);
         }
     }

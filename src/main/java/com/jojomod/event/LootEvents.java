@@ -37,7 +37,7 @@ public class LootEvents {
             event.getTable().addPool(pool(ModItems.STAND_ARROW.get(), 0.15F));
         }
         if (JUNGLE_TEMPLE.equals(path)) {
-            event.getTable().addPool(pool(ModItems.STONE_MASK.get(), 0.20F));
+            event.getTable().addPool(pool(ModItems.STONE_MASK.get(), 0.15F));
             event.getTable().addPool(pool(ModItems.RED_STONE_OF_AJA.get(), 0.07F));
         }
     }

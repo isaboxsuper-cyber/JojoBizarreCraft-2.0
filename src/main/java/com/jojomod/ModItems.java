@@ -1,6 +1,8 @@
 package com.jojomod;
 
 import com.jojomod.item.AjaStoneItem;
+import com.jojomod.item.BloodVialItem;
+import com.jojomod.item.VampireKnifeItem;
 import com.jojomod.item.RokakakaItem;
 import com.jojomod.item.StandArrowItem;
 import com.jojomod.item.StoneMaskItem;
@@ -20,6 +22,12 @@ public class ModItems {
 
     public static final DeferredItem<Item> STONE_MASK = ITEMS.register("stone_mask",
             () -> new StoneMaskItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    public static final DeferredItem<Item> VAMPIRE_KNIFE = ITEMS.register("vampire_knife",
+            () -> new VampireKnifeItem(new Item.Properties().rarity(Rarity.UNCOMMON)));
+
+    public static final DeferredItem<Item> BLOOD_VIAL = ITEMS.register("blood_vial",
+            () -> new BloodVialItem(new Item.Properties().stacksTo(16)));
 
     public static final DeferredItem<Item> RED_STONE_OF_AJA = ITEMS.register("red_stone_of_aja",
             () -> new AjaStoneItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
