@@ -2,6 +2,7 @@ package com.jojomod.client;
 
 import com.jojomod.Quests;
 import com.jojomod.Stands;
+import com.jojomod.VampireTree;
 import com.jojomod.network.ActionPayload;
 import com.jojomod.network.ClientState;
 import com.jojomod.network.SyncPayload;
@@ -36,6 +37,8 @@ public class JojoStatusScreen extends Screen {
                 .bounds(left, top - 26, 110, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.jojomod.tab_tree"), b -> tab = 1)
                 .bounds(left + 116, top - 26, 150, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.jojomod.tab_vampire"), b -> tab = 2)
+                .bounds(left + 272, top - 26, 150, 20).build());
     }
 
     @Override
@@ -58,7 +61,8 @@ public class JojoStatusScreen extends Screen {
         g.fill(left - 2, top - 2, left + W + 2, top + H + 2, 0xFF000000);
         g.fill(left, top, left + W, top + H, 0xF0121220);
         if (tab == 0) renderInfo(g);
-        else renderTree(g, mx, my);
+        else if (tab == 1) renderTree(g, mx, my);
+        else renderVampireTree(g, mx, my);
     }
 
     // ---------- util de texto ----------
@@ -294,8 +298,66 @@ public class JojoStatusScreen extends Screen {
         }
     }
 
+    // =================== ABA ARVORE DO VAMPIRO ===================
+    private static final int V_COLS = 4;
+
+    private int[] vampBox(int i) {
+        int gap = 10;
+        int nw = (W - 40 - (V_COLS - 1) * gap) / V_COLS;
+        int nh = 52;
+        int col = i % V_COLS, row = i / V_COLS;
+        return new int[] {left + 20 + col * (nw + gap), top + 40 + row * (nh + 14), nw, nh};
+    }
+
+    private void renderVampireTree(GuiGraphics g, int mx, int my) {
+        SyncPayload s = ClientState.sync;
+        if (!s.vampire()) {
+            g.drawCenteredString(font, Component.translatable("gui.jojomod.vampire_tree_locked"), left + W / 2, top + H / 2, 0x999999);
+            return;
+        }
+        g.drawString(font, Component.translatable("gui.jojomod.vxp", s.vampXp()), left + 20, top + 10, 0xFF5555, false);
+        g.drawString(font, Component.translatable("gui.jojomod.tree_help"), left + 170, top + 10, 0x888888, false);
+
+        int hover = -1;
+        for (int i = 0; i < VampireTree.NODES.size(); i++) {
+            VampireTree.Node n = VampireTree.NODES.get(i);
+            int[] b = vampBox(i);
+            boolean unlocked = VampireTree.unlocked(s.vampUnlocks(), n.id());
+            boolean prereqOk = n.prereq() == null || VampireTree.unlocked(s.vampUnlocks(), n.prereq());
+            boolean afford = prereqOk && s.vampXp() >= n.cost();
+            int color = unlocked ? 0xFF27AE60 : afford ? 0xFFF1C40F : 0xFF555555;
+            g.fill(b[0] - 1, b[1] - 1, b[0] + b[2] + 1, b[1] + b[3] + 1, color);
+            g.fill(b[0], b[1], b[0] + b[2], b[1] + b[3], 0xFF1B1B26);
+            List<FormattedCharSequence> lines = font.split(Component.translatable("ability.jojomod.vampire." + n.id()), b[2] - 8);
+            for (int k = 0; k < Math.min(2, lines.size()); k++) g.drawString(font, lines.get(k), b[0] + 4, b[1] + 4 + k * 11, 0xFFFFFF, false);
+            String sub = unlocked ? (n.start() ? "INICIAL" : n.passive() ? "PASSIVA" : "OK") : n.cost() + " XP";
+            g.drawString(font, sub, b[0] + 4, b[1] + b[3] - 13, afford || unlocked ? 0xAAFFAA : 0xFF8888, false);
+            if (mx >= b[0] && mx < b[0] + b[2] && my >= b[1] && my < b[1] + b[3]) hover = i;
+        }
+        if (hover >= 0) {
+            VampireTree.Node n = VampireTree.NODES.get(hover);
+            g.fill(left + 10, top + H - 40, left + W - 10, top + H - 6, 0xFF0A0A12);
+            g.drawString(font, Component.translatable("ability.jojomod.vampire." + n.id()), left + 16, top + H - 36, 0xFFD700, false);
+            int yy = top + H - 24;
+            for (FormattedCharSequence l : font.split(Component.translatable("ability.jojomod.vampire." + n.id() + ".desc"), W - 32)) {
+                g.drawString(font, l, left + 16, yy, 0xDDDDDD, false);
+                yy += 10;
+                if (yy > top + H - 8) break;
+            }
+        }
+    }
+
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (tab == 2 && button == 0 && ClientState.sync.vampire()) {
+            for (int i = 0; i < VampireTree.NODES.size(); i++) {
+                int[] b = vampBox(i);
+                if (mx >= b[0] && mx < b[0] + b[2] && my >= b[1] && my < b[1] + b[3]) {
+                    PacketDistributor.sendToServer(new ActionPayload(6, "v" + i));
+                    return true;
+                }
+            }
+        }
         if (tab == 1 && button == 0 && !ClientState.sync.stand().isEmpty()) {
             for (Node n : buildNodes(ClientState.sync)) {
                 if (mx >= n.x() && mx < n.x() + n.w() && my >= n.y() && my < n.y() + n.h()) {

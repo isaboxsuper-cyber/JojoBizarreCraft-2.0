@@ -1,6 +1,7 @@
 package com.jojomod.item;
 
 import com.jojomod.ModAttachments;
+import com.jojomod.ModEffects;
 import com.jojomod.data.JojoData;
 import com.jojomod.util.Combat;
 import java.util.List;
@@ -8,6 +9,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -35,6 +37,7 @@ public class SunscreenItem extends Item {
             return InteractionResultHolder.fail(stack);
         }
         d.sunscreen = 2400; // 2 minutos
+        sp.addEffect(new MobEffectInstance(ModEffects.SUN_PROTECTION, 2400, 0, false, true, true));
         sp.clearFire();
         if (!sp.isCreative()) stack.shrink(1);
         level.playSound(null, sp.blockPosition(), SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.PLAYERS, 1.0F, 1.2F);

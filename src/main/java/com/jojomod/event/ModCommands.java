@@ -75,6 +75,7 @@ public class ModCommands {
         JojoData d = src.getPlayerOrException().getData(ModAttachments.JOJO);
         d.vampire = true;
         d.blood = 20;
+        d.vampUnlocks = com.jojomod.VampireTree.allMask();
         for (String v : com.jojomod.AbilityList.VAMPIRE) com.jojomod.Hotbar.add(d, "vampire." + v);
         src.sendSuccess(() -> Component.literal("Vampire: on"), true);
         return 1;
@@ -83,7 +84,8 @@ public class ModCommands {
     private static int addXp(CommandSourceStack src, int amount) throws CommandSyntaxException {
         JojoData d = src.getPlayerOrException().getData(ModAttachments.JOJO);
         d.standXp += amount;
-        src.sendSuccess(() -> Component.literal("Stand XP: " + d.standXp), true);
+        d.vampXp += amount;
+        src.sendSuccess(() -> Component.literal("Stand XP: " + d.standXp + " | Vampire XP: " + d.vampXp), true);
         return 1;
     }
 

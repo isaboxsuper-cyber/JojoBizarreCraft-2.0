@@ -9,7 +9,7 @@ public final class AbilityList {
     public record Entry(String id, boolean unlocked, String kind) {}
 
     public static final String[] HAMON = {"overdrive", "zoom_punch", "turquoise", "sendo_kick", "water_walk"};
-    public static final String[] VAMPIRE = {"drain", "eyes", "freeze", "flesh_bud"};
+    public static final String[] VAMPIRE = VampireTree.ids().toArray(new String[0]);
 
     private AbilityList() {}
 
@@ -26,7 +26,7 @@ public final class AbilityList {
             }
         }
         if (s.vampire()) {
-            for (String v : VAMPIRE) out.add(new Entry("vampire." + v, true, "vampire"));
+            for (String v : VAMPIRE) out.add(new Entry("vampire." + v, VampireTree.unlocked(s.vampUnlocks(), v), "vampire"));
         } else if (s.hamon()) {
             for (int i = 0; i < HAMON.length; i++) {
                 out.add(new Entry("hamon." + HAMON[i], s.hamonStage() > i, "hamon"));
